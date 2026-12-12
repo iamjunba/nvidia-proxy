@@ -8,8 +8,8 @@ export default async function handler(req, res) {
 
     // 서버 모드 준비 상태 확인
     if (id === 'health') {
-      try { await redis(['PING']); return res.status(200).json({ ok: true, redis: true, ver: 4 }); }
-      catch (e) { return res.status(200).json({ ok: true, redis: false, ver: 4, error: e.message }); }
+      try { await redis(['PING']); return res.status(200).json({ ok: true, redis: true, ver: 5 }); }
+      catch (e) { return res.status(200).json({ ok: true, redis: false, ver: 5, error: e.message }); }
     }
 
     if (!/^[a-f0-9]{32}$/.test(id)) return res.status(404).json({ error: 'not found' });

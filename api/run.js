@@ -48,11 +48,17 @@ async function step(job, ctx) {
   const callLive = async (a, messages, info, mask) => {
     ctx.liveSet(a.name, a.color, { text: '', n: 0, think: false, mask: !!mask, start: true });
     try {
-      return await llm(a.model, a.key, messages, deadline, info, {
-        signal: ctx.signal, models: job.models,
+      const out = await llm(a.model, a.key, messages, deadline, info, {
+        signal: ctx.signal, models: job.models, resume: (job.partial || {})[a.name],
         onTry: (m) => ctx.liveSet(a.name, a.color, { model: m.split('/').pop(), text: '', n: 0, think: false, start: true }),
         onDelta: (d) => ctx.liveSet(a.name, a.color, { text: mask ? '' : d.text.slice(-3000), n: d.text.length, think: d.think && !d.text, tc: d.thinkChars, start: false }),
       });
+      if (job.partial) delete job.partial[a.name];
+      return out;
+    } catch (e) {
+      // 시간 제한에 걸리면 쓴 데까지 저장해 두고 다음 실행에서 이어 쓴다
+      if (e.partial) (job.partial = job.partial || {})[a.name] = e.partial;
+      throw e;
     } finally { await ctx.liveDel(a.name); }
   };
 
@@ -111,12 +117,14 @@ async function step(job, ctx) {
 
     if (job.mode === 'par') {
       const rest = job.planTasks.filter((t) => !t.done);
-      await Promise.all(rest.map(async (pt) => {
+      const settled = await Promise.allSettled(rest.map(async (pt) => {
         const o = await runTask(pt, [], [], null);
         if (o) record(o, null);
         pt.done = true; job.done = job.planTasks.filter((t) => t.done).length;
         await saveJob(job);
       }));
+      const failed = settled.find((x) => x.status === 'rejected');
+      if (failed) throw failed.reason;
       job.idx = job.planTasks.length;
       return;
     }
@@ -158,6 +166,14 @@ async function step(job, ctx) {
   job.status = 'done'; scrub(job);
 }
 
+// 글이 늘고 있으면 몇 번이든 계속, 5번 연속 진전이 없을 때만 포기
+function keepGoing(job) {
+  const size = Object.values(job.partial || {}).join('').length;
+  job.late = size > (job.size || 0) ? 0 : (job.late || 0) + 1;
+  job.size = size;
+  return job.late < 5;
+}
+
 async function work(host, id, token) {
   const t0 = Date.now();
   const deadline = t0 + 270000;
@@ -193,7 +209,7 @@ async function work(host, id, token) {
       while (job.status === 'running' && Date.now() - t0 < 150000) {
         if (await redis(['EXISTS', 'cancel:' + id])) throw new Error('CANCELLED');
         await step(job, ctx);
-        job.late = 0;
+        job.late = 0; job.size = 0;
         await saveJob(job);
       }
     }
@@ -203,10 +219,10 @@ async function work(host, id, token) {
       job.events.push({ at: Date.now(), type: 'error', name: '서버', color: '#f87171', text: '⏹ 사용자가 중단했어' });
       scrub(job);
       try { await saveJob(job); } catch (e2) {}
-    } else if (job && e.message === 'DEADLINE' && (job.late = (job.late || 0) + 1) < 3) {
+    } else if (job && e.message === 'DEADLINE' && keepGoing(job)) {
       try { await saveJob(job); } catch (e2) {}
     } else if (job) {
-      job.status = 'error'; job.error = e.message === 'DEADLINE' ? '한 단계가 너무 오래 걸려. 미션을 나눠서 시켜줘' : e.message;
+      job.status = 'error'; job.error = e.message === 'DEADLINE' ? '모델이 계속 답을 안 줘. 다른 모델로 바꿔줘' : e.message;
       job.events.push({ at: Date.now(), type: 'error', name: '서버', color: '#f87171', text: '❌ ' + job.error });
       scrub(job);
       try { await saveJob(job); } catch (e2) {}

@@ -88,19 +88,19 @@ export async function llm(model, key, messages, deadline, info, opts) {
   const order = [first].concat(list.filter((m) => m !== first));
   let last = null;
   for (const m of order) {
-    let full = '', parts = 0, small = false;
+    let full = opts.resume || '', parts = 0, small = false;
     const thinker = m.startsWith('z-ai/'); // GLM은 추론 모델: 생각하다 토큰이 바닥나 빈 답이 오는 걸 막는다
     const lightning = m.indexOf('nemotron-3.5-lightning') >= 0; // 라이트닝은 생각 모드를 꺼야 빠르다
     for (let attempt = 0; attempt < 2; attempt++) {
       if (opts.signal && opts.signal.aborted) throw new Error('CANCELLED');
       const left = deadline ? deadline - Date.now() : 100000;
-      if (left < 8000) throw new Error('DEADLINE');
+      if (left < 8000) throw Object.assign(new Error('DEADLINE'), { partial: full });
       const msgs = full ? messages.concat({ role: 'assistant', content: full }, { role: 'user', content: '글이 중간에 잘렸어. 설명이나 코드블록 시작 표시 없이, 끊긴 글자 바로 다음부터 이어서 써.' }) : messages;
       const body = { model: m, messages: msgs, max_tokens: small ? 4096 : 16000, temperature: 0.6, stream: true };
       if (thinker) body.reasoning_effort = 'low';
       if (lightning) body.chat_template_kwargs = { enable_thinking: false };
       if (opts.onTry) opts.onTry(m, attempt);
-      const tsig = AbortSignal.timeout(Math.min(240000, left));
+      const tsig = AbortSignal.timeout(left);
       // 정체 감지: 첫 응답이 30초, 그 뒤 청크 사이가 25초 넘게 없으면 이 모델을 포기하고 다음 모델로
       const stall = new AbortController();
       let stallT = null;
@@ -109,7 +109,8 @@ export async function llm(model, key, messages, deadline, info, opts) {
       const sig = AbortSignal.any(sigs);
       let r, t, out = null;
       const meta = {};
-      arm(45000);
+      arm(120000);
+      let cur = '';
       try {
         r = await fetch('https://integrate.api.nvidia.com/v1/chat/completions', {
           method: 'POST',
@@ -118,12 +119,18 @@ export async function llm(model, key, messages, deadline, info, opts) {
           signal: sig,
         });
         if (r.status === 202) { clearTimeout(stallT); last = new Error('대기열(202) ' + m); break; }
-        if (r.ok) out = await readStream(r, opts.onDelta && ((d) => opts.onDelta(Object.assign({}, d, { text: full + d.text }))), () => arm(40000), meta);
+        if (r.ok) out = await readStream(r, (d) => { cur = d.text; if (opts.onDelta) opts.onDelta(Object.assign({}, d, { text: full + d.text })); }, () => arm(90000), meta);
         else t = await r.text();
         clearTimeout(stallT);
       } catch (e) {
         clearTimeout(stallT);
         if (opts.signal && opts.signal.aborted) throw new Error('CANCELLED');
+        // 쓰던 글이 있으면 버리지 않고 이어 쓴다
+        if (cur) {
+          full += full ? cur.replace(/^\s*```[^\n`]+\n/, '') : cur;
+          if (deadline && deadline - Date.now() < 45000) throw Object.assign(new Error('DEADLINE'), { partial: full });
+          if (++parts <= 10) { attempt = -1; continue; }
+        }
         if (stall.signal.aborted) { last = new Error('응답 없음 ' + m); break; } // 멈춘 모델은 재시도 없이 다음 모델로
         last = e;
         await sleep(2500 * (attempt + 1));
@@ -133,7 +140,10 @@ export async function llm(model, key, messages, deadline, info, opts) {
         out = String(out || '').replace(/<think>[\s\S]*?<\/think>/g, '');
         if (full) out = out.replace(/^\s*```[^\n`]+\n/, '');
         full += out;
-        if (out && meta.finish === 'length' && parts < 3 && (!deadline || deadline - Date.now() > 45000)) { parts++; attempt = -1; continue; }
+        if (out && meta.finish === 'length' && parts < 10) {
+          if (deadline && deadline - Date.now() < 45000) throw Object.assign(new Error('DEADLINE'), { partial: full });
+          parts++; attempt = -1; continue;
+        }
         if (full.trim()) { if (info) info.model = m; return full.trim(); }
         last = new Error('빈 응답 ' + m);
         break; // 다음 모델로
