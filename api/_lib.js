@@ -48,36 +48,67 @@ export async function trigger(host, id, token) {
   });
 }
 
-// NVIDIA 호출: 404/410/400/403/422/빈 응답은 다음 모델로, 429/5xx/네트워크 오류는 재시도
-// info.model 에 실제로 답한 모델이 들어간다
-export async function llm(model, key, messages, deadline, info) {
+// SSE 스트림을 읽어서 content 를 모은다. onDelta({text, think, thinkChars}) 로 실시간 알림
+async function readStream(r, onDelta) {
+  const reader = r.body.getReader();
+  const dec = new TextDecoder();
+  let buf = '', content = '', thinkChars = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    buf += dec.decode(value, { stream: true });
+    let i;
+    while ((i = buf.indexOf('\n')) >= 0) {
+      const line = buf.slice(0, i).trim();
+      buf = buf.slice(i + 1);
+      if (!line.startsWith('data:')) continue;
+      const d = line.slice(5).trim();
+      if (d === '[DONE]') continue;
+      let j; try { j = JSON.parse(d); } catch (e) { continue; }
+      const dl = j.choices && j.choices[0] && j.choices[0].delta;
+      if (!dl) continue;
+      if (dl.content) { content += dl.content; if (onDelta) onDelta({ text: content, think: false, thinkChars }); }
+      else { const rc = dl.reasoning_content || dl.reasoning; if (rc) { thinkChars += rc.length; if (onDelta) onDelta({ text: content, think: true, thinkChars }); } }
+    }
+  }
+  return content;
+}
+
+// NVIDIA 호출(스트리밍): 404/410/400/403/422/빈 응답은 다음 모델로, 429/5xx/네트워크 오류는 재시도
+// info.model 에 실제로 답한 모델, opts.onDelta 로 실시간 글, opts.signal 로 중단('CANCELLED')
+export async function llm(model, key, messages, deadline, info, opts) {
+  opts = opts || {};
   const order = [model].concat(MODELS.filter((m) => m !== model));
   let last = null;
   for (const m of order) {
     const thinker = m.startsWith('z-ai/'); // GLM은 추론 모델: 생각하다 토큰이 바닥나 빈 답이 오는 걸 막는다
     for (let attempt = 0; attempt < 2; attempt++) {
-      const left = deadline ? deadline - Date.now() : 80000;
+      if (opts.signal && opts.signal.aborted) throw new Error('CANCELLED');
+      const left = deadline ? deadline - Date.now() : 100000;
       if (left < 8000) throw new Error('DEADLINE');
-      const body = { model: m, messages, max_tokens: thinker ? 4000 : 1500, temperature: 0.7, stream: false };
+      const body = { model: m, messages, max_tokens: thinker ? 4000 : 1500, temperature: 0.7, stream: true };
       if (thinker) body.reasoning_effort = 'low';
-      let r, t;
+      const tsig = AbortSignal.timeout(Math.min(100000, left));
+      const sig = opts.signal ? AbortSignal.any([tsig, opts.signal]) : tsig;
+      let r, t, out = null;
       try {
         r = await fetch('https://integrate.api.nvidia.com/v1/chat/completions', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key },
           body: JSON.stringify(body),
-          signal: AbortSignal.timeout(Math.min(80000, left)),
+          signal: sig,
         });
-        t = await r.text();
+        if (r.ok) out = await readStream(r, opts.onDelta);
+        else t = await r.text();
       } catch (e) {
+        if (opts.signal && opts.signal.aborted) throw new Error('CANCELLED');
         last = e;
         await sleep(2500 * (attempt + 1));
         continue;
       }
       if (r.ok) {
-        let out = '';
-        try { const j = JSON.parse(t); out = (j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content) || ''; } catch (e) {}
-        if (out.trim()) { if (info) info.model = m; return out; }
+        out = String(out || '').replace(/<think>[\s\S]*?<\/think>/g, '').trim();
+        if (out) { if (info) info.model = m; return out; }
         last = new Error('빈 응답 ' + m);
         break; // 다음 모델로
       }
