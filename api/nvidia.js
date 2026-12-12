@@ -1,3 +1,4 @@
+export const maxDuration = 300;
 // Vercel Serverless Function - 【entity-NVIDIA¦canonical_name=NVIDIA】 프록시
 export default async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
