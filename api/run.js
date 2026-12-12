@@ -13,7 +13,7 @@ function parsePlan(text, names) {
       .filter((t) => t && names.includes(t.agent))
       .map((t) => ({
         agent: t.agent, task: String(t.task || ''), how: String(t.how || t.method || ''),
-        need: String(t.need || ''), files: Array.isArray(t.files) ? t.files : [],
+        need: String(t.need || ''), persona: String(t.persona || '').slice(0, 400), prompt: String(t.prompt || '').slice(0, 4000), files: Array.isArray(t.files) ? t.files : [],
       }));
     if (!tasks.length) return null;
     return { tasks, skip: Array.isArray(j.skip) ? j.skip : [], reason: String(j.reason || '') };
@@ -24,7 +24,9 @@ function planText(plan) {
   let t = '📌 기획자 지시\n';
   if (plan.reason) t += '판단: ' + plan.reason + '\n\n';
   plan.tasks.forEach((x, i) => {
-    t += (i + 1) + '. ' + x.agent + ' → ' + x.task + '\n   어떻게: ' + (x.how || '역할대로') + '\n';
+    t += (i + 1) + '. ' + x.agent + ' → ' + (x.task || '(지시문 참고)') + '\n';
+    if (x.persona) t += '   역할: ' + x.persona + '\n';
+    if (x.prompt) t += '   프롬프트: ' + x.prompt.slice(0, 300) + (x.prompt.length > 300 ? '…' : '') + '\n';
     if (x.need) t += '   필요한 것: ' + x.need + '\n';
     if (x.files && x.files.length) t += '   📁 만들 파일: ' + x.files.join(', ') + '\n';
   });
@@ -46,30 +48,45 @@ function parseFiles(text) {
   return { clean, files };
 }
 
-const sys = (a) => ({ role: 'system', content: '너는 ' + a.name + '야. 역할: ' + a.role });
+const sys = (a, persona) => ({ role: 'system', content: '너는 ' + a.name + '야. 역할: ' + (persona || a.role || '팀원') });
 
 // 한 번에 한 단계만 한다. 상태는 job에 쌓이고 호출 뒤에 저장된다.
-async function step(job, deadline) {
+async function step(job, ctx) {
+  const deadline = ctx.deadline;
   const agents = job.agents;
   const planner = agents.find((a) => a.name === '기획자') || agents[0];
   const sum = agents.find((a) => a.name === '요약가') || agents[agents.length - 1];
   const members = agents.filter((a) => a.name !== '기획자' && a.name !== '요약가');
   const ev = (o) => job.events.push(Object.assign({ at: Date.now() }, o));
+  // 실시간 중계: 답이 써지는 동안 live 에 글을 올리고, 끝나면 지운다
+  const callLive = async (a, messages, info, mask) => {
+    ctx.liveSet(a.name, a.color, { text: '', n: 0, think: false, mask: !!mask, start: true });
+    try {
+      return await llm(a.model, a.key, messages, deadline, info, {
+        signal: ctx.signal,
+        onDelta: (d) => ctx.liveSet(a.name, a.color, { text: mask ? '' : d.text.slice(-3000), n: d.text.length, think: d.think && !d.text, tc: d.thinkChars, start: false }),
+      });
+    } finally { await ctx.liveDel(a.name); }
+  };
 
   if (job.phase === 'plan') {
     const prompt =
-      '너는 팀장이야. 아래 미션을 보고, 팀원 중 꼭 필요한 사람만 골라서 일을 배정해. 필요 없는 사람은 절대 부르지 마.\n' +
-      '팀원: ' + members.map((a) => a.name + '(' + a.role + ')').join(', ') + '\n' +
+      '너는 팀장(기획자)이야. 사용자는 미션만 줬고, 팀원에게 줄 프롬프트는 네가 직접 써야 해. 팀원 중 꼭 필요한 사람만 골라서 각자에게 줄 프롬프트를 작성해. 필요 없는 사람은 절대 부르지 마.\n' +
+      '팀원 목록(이름과 참고용 기본 역할. 기본 역할은 힌트일 뿐이고 이번 미션에 맞게 네가 다시 정해도 돼): ' + members.map((a) => a.name + (a.role ? '(' + a.role + ')' : '')).join(', ') + '\n' +
       '미션: ' + job.mission + '\n' +
+      (job.mode === 'par'
+        ? '진행 방식: 팀원들이 동시에 각자 따로 일해서 서로의 결과를 못 봐. 그러니까 각 프롬프트는 그 자체로 완결돼야 하고(필요한 배경·범위·형식을 전부 적어), 서로 일이 겹치거나 앞 사람 결과에 의존하지 않게 나눠.\n'
+        : '진행 방식: 팀원이 배정 순서대로 일하고 앞 사람 결과를 볼 수 있어. 의존 관계가 있으면 순서를 그렇게 배치해.\n') +
+      '각 팀원의 "prompt"에는 그 팀원에게 바로 줄 지시문을 써: 무엇을 할지, 어떻게 할지(조사면 어디서 뭘 찾을지, 작성이면 구조, 코드면 파일 구성), 결과물 형식과 분량, 지켜야 할 조건. 구체적이고 실행 가능하게.\n' +
       '반드시 아래 JSON만 출력해. 설명 문장, 마크다운, 코드블록 금지. JSON만.\n' +
-      '{"reason":"왜 이 사람들만 골랐는지 한 줄","tasks":[{"agent":"팀원 이름(정확히)","task":"이 사람이 할 구체적인 일. 뭘 조사/기록/작성할지 명확히","how":"어떻게 할지. 조사면 어디서 뭘 찾을지, 기록이면 어떤 형식으로, 작성이면 어떤 구조로","need":"앞 사람 결과 중 뭘 받아야 하는지. 없으면 빈 문자열"}],"skip":["안 부를 팀원 이름"]}';
+      '{"reason":"왜 이 사람들만 골랐는지 한 줄","tasks":[{"agent":"팀원 이름(정확히)","persona":"이번 미션에서 이 팀원이 맡을 역할 한두 문장(시스템 프롬프트로 쓰임)","task":"한 줄 요약","prompt":"이 팀원에게 줄 상세 지시문","need":"앞 사람 결과 중 받아야 할 것. 없으면 빈 문자열","files":["만들 파일명. 없으면 빈 배열"]}],"skip":["안 부를 팀원 이름"]}';
     let plan = null;
     try {
-      const raw = await llm(planner.model, planner.key, [sys(planner), { role: 'user', content: prompt }], deadline);
+      const raw = await callLive(planner, [sys(planner), { role: 'user', content: prompt }], null, true);
       plan = parsePlan(raw, members.map((a) => a.name));
       if (!plan) ev({ type: 'agent', name: planner.name, color: planner.color, text: '기획자 배정 파싱 실패 → 전원 기본 순서로 진행' });
     } catch (e) {
-      if (e.message === 'DEADLINE') throw e;
+      if (e.message === 'DEADLINE' || e.message === 'CANCELLED') throw e;
       ev({ type: 'agent', name: planner.name, color: planner.color, text: '기획자 배정 실패: ' + e.message + ' → 전원 기본 순서로 진행' });
     }
     const tasks = plan ? plan.tasks : members.map((a) => ({ agent: a.name, task: a.role, how: '역할대로', need: '', files: [] }));
@@ -86,53 +103,60 @@ async function step(job, deadline) {
       const a = agents.find((x) => x.name === pt.agent);
       if (!a) return null;
       const fileAsk = pt.files && pt.files.length ? '\n- 꼭 만들어야 할 파일: ' + pt.files.join(', ') : '';
+      const body = pt.prompt
+        ? '[기획자가 너에게 준 프롬프트]\n' + pt.prompt + (pt.need ? '\n- 필요한 앞 결과: ' + pt.need : '')
+        : '[기획자 지시]\n- 너에게 맡긴 일: ' + pt.task + '\n- 어떻게 할지: ' + (pt.how || '역할대로') + '\n- 필요한 앞 결과: ' + (pt.need || '없음');
       const instruction =
-        '미션: ' + job.mission + '\n\n[기획자 지시]\n- 너에게 맡긴 일: ' + pt.task +
-        '\n- 어떻게 할지: ' + (pt.how || '역할대로') + '\n- 필요한 앞 결과: ' + (pt.need || '없음') + fileAsk +
+        '미션: ' + job.mission + '\n\n' + body + fileAsk +
         '\n\n[지금까지 팀 결과]\n' + context +
         '\n\n위 지시대로만 해. 다른 팀원 일은 하지 마.\n\n[파일 만드는 법 - 파일이 필요할 때만]\n파일 내용은 반드시 아래 형식으로 출력해. 설명이랑 섞지 마.\n```file:파일명\n파일 전체 내용\n```';
       try {
         const info = {};
-        const raw = await llm(a.model, a.key, [sys(a), { role: 'user', content: instruction }], deadline, info);
+        const raw = await callLive(a, [sys(a, pt.persona), { role: 'user', content: instruction }], info);
         const pf = parseFiles(raw);
         const note = info.model && info.model !== a.model ? '(⚠️ ' + a.model + ' 안 돼서 ' + info.model + ' 로 대신 답함)\n' : '';
         return { a, ev: { type: 'agent', name: a.name, color: a.color, text: note + pf.clean, files: pf.files }, out: pf.clean };
       } catch (e) {
-        if (e.message === 'DEADLINE') throw e;
+        if (e.message === 'DEADLINE' || e.message === 'CANCELLED') throw e;
         return { a, ev: { type: 'agent', name: a.name, color: a.color, text: '❌ ' + e.message }, out: '실패: ' + e.message };
       }
     };
 
+    const doneCount = () => job.planTasks.filter((t) => t.done).length;
+
     if (job.mode === 'par') {
-      // 병렬: 배정된 팀원 전원을 동시에 돌린다 (결과는 기획자가 정한 순서대로 기록)
-      const rest = job.planTasks.slice(job.idx);
-      const outs = await Promise.all(rest.map((pt) => runTask(pt, job.context)));
-      outs.forEach((o) => {
-        if (!o) return;
-        ev(o.ev);
-        job.results.push({ name: o.a.name, out: o.out });
-      });
-      job.idx = job.planTasks.length; job.done = job.idx;
+      // 병렬: 아직 안 끝난 팀원 전원을 동시에 돌리고, 한 명 끝날 때마다 바로 저장해서 화면에 올린다
+      const rest = job.planTasks.filter((t) => !t.done);
+      const base = job.context;
+      await Promise.all(rest.map(async (pt) => {
+        const o = await runTask(pt, base);
+        if (o) { ev(o.ev); job.results.push({ name: o.a.name, out: o.out }); }
+        pt.done = true; job.done = doneCount();
+        await saveJob(job);
+      }));
+      job.idx = job.planTasks.length; job.done = job.planTasks.length;
       return;
     }
 
     // 순차: 앞 사람 결과를 다음 사람에게 넘긴다
-    const o = await runTask(job.planTasks[job.idx], job.context);
+    const pt = job.planTasks[job.idx];
+    const o = await runTask(pt, job.context);
     if (o) {
       ev(o.ev);
       job.results.push({ name: o.a.name, out: o.out });
       job.context += '\n\n[' + o.a.name + ' 결과]\n' + o.out;
     }
+    pt.done = true;
     job.idx++; job.done = job.idx;
     return;
   }
 
   if (job.phase === 'final') {
     try {
-      const out = await llm(sum.model, sum.key, [sys(sum), { role: 'user', content: job.context + '\n\n[각 결과]\n' + job.results.map((r) => r.name + ': ' + r.out).join('\n\n') }], deadline);
+      const out = await callLive(sum, [sys(sum), { role: 'user', content: job.context + '\n\n[각 결과]\n' + job.results.map((r) => r.name + ': ' + r.out).join('\n\n') }]);
       ev({ type: 'final', name: sum.name, color: sum.color, text: out });
     } catch (e) {
-      if (e.message === 'DEADLINE') throw e;
+      if (e.message === 'DEADLINE' || e.message === 'CANCELLED') throw e;
       ev({ type: 'error', name: sum.name, color: sum.color, text: '❌ 최종 정리 실패: ' + e.message });
     }
     job.done = job.total; job.phase = 'done'; job.status = 'done'; scrub(job);
@@ -144,28 +168,57 @@ async function step(job, deadline) {
 async function work(host, id, token) {
   const t0 = Date.now();
   const deadline = t0 + 270000;
+  const ac = new AbortController();
+  const live = {};
+  let lastFlush = 0, flushing = false, dirty = false;
+  const flush = async (force) => {
+    if (flushing) { dirty = true; return; }
+    if (!force && Date.now() - lastFlush < 900) { dirty = true; return; }
+    flushing = true; dirty = false; lastFlush = Date.now();
+    try {
+      const arr = Object.values(live);
+      if (arr.length) await redis(['SET', 'live:' + id, JSON.stringify(arr), 'EX', '900']);
+      else await redis(['DEL', 'live:' + id]);
+    } catch (e) {}
+    flushing = false;
+  };
+  const ctx = {
+    deadline, signal: ac.signal,
+    liveSet: (name, color, o) => { live[name] = Object.assign(live[name] || { name, color }, o); flush(false); },
+    liveDel: async (name) => { delete live[name]; await flush(true); },
+  };
+  // 중단 감시 + 밀린 실시간 글 내보내기
+  const timer = setInterval(async () => {
+    try { if (await redis(['EXISTS', 'cancel:' + id])) ac.abort(); } catch (e) {}
+    if (dirty) flush(false);
+  }, 1200);
+
   let job = null;
   try {
     job = await getJob(id);
     if (job && job.status === 'running') {
       while (job.status === 'running' && Date.now() - t0 < 150000) {
-        if (await redis(['EXISTS', 'cancel:' + id])) {
-          job.status = 'cancelled';
-          job.events.push({ at: Date.now(), type: 'error', name: '서버', color: '#f87171', text: '⏹ 사용자가 중단했어' });
-          scrub(job); await saveJob(job); break;
-        }
-        await step(job, deadline);
+        if (await redis(['EXISTS', 'cancel:' + id])) throw new Error('CANCELLED');
+        await step(job, ctx);
         await saveJob(job);
       }
     }
   } catch (e) {
-    if (job && e.message !== 'DEADLINE') {
+    if (job && e.message === 'CANCELLED') {
+      job.status = 'cancelled';
+      job.events.push({ at: Date.now(), type: 'error', name: '서버', color: '#f87171', text: '⏹ 사용자가 중단했어' });
+      scrub(job);
+      try { await saveJob(job); } catch (e2) {}
+    } else if (job && e.message !== 'DEADLINE') {
       job.status = 'error'; job.error = e.message;
       job.events.push({ at: Date.now(), type: 'error', name: '서버', color: '#f87171', text: '❌ ' + e.message });
       scrub(job);
       try { await saveJob(job); } catch (e2) {}
     }
   }
+  clearInterval(timer);
+  Object.keys(live).forEach((k) => delete live[k]);
+  await flush(true);
   try { await redis(['DEL', 'lock:' + id]); } catch (e) {}
   if (job && job.status === 'running') {
     try { await trigger(host, id, token); } catch (e) {}
