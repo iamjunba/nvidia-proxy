@@ -48,20 +48,24 @@ export async function trigger(host, id, token) {
   });
 }
 
-// NVIDIA 호출: 410/404는 다음 모델로, 429/5xx/네트워크 오류는 재시도
-export async function llm(model, key, messages, deadline) {
+// NVIDIA 호출: 404/410/400/403/422/빈 응답은 다음 모델로, 429/5xx/네트워크 오류는 재시도
+// info.model 에 실제로 답한 모델이 들어간다
+export async function llm(model, key, messages, deadline, info) {
   const order = [model].concat(MODELS.filter((m) => m !== model));
   let last = null;
   for (const m of order) {
+    const thinker = m.startsWith('z-ai/'); // GLM은 추론 모델: 생각하다 토큰이 바닥나 빈 답이 오는 걸 막는다
     for (let attempt = 0; attempt < 2; attempt++) {
       const left = deadline ? deadline - Date.now() : 80000;
       if (left < 8000) throw new Error('DEADLINE');
+      const body = { model: m, messages, max_tokens: thinker ? 4000 : 1500, temperature: 0.7, stream: false };
+      if (thinker) body.reasoning_effort = 'low';
       let r, t;
       try {
         r = await fetch('https://integrate.api.nvidia.com/v1/chat/completions', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key },
-          body: JSON.stringify({ model: m, messages, max_tokens: 1500, temperature: 0.7, stream: false }),
+          body: JSON.stringify(body),
           signal: AbortSignal.timeout(Math.min(80000, left)),
         });
         t = await r.text();
@@ -71,16 +75,19 @@ export async function llm(model, key, messages, deadline) {
         continue;
       }
       if (r.ok) {
-        const j = JSON.parse(t);
-        return (j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content) || '';
+        let out = '';
+        try { const j = JSON.parse(t); out = (j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content) || ''; } catch (e) {}
+        if (out.trim()) { if (info) info.model = m; return out; }
+        last = new Error('빈 응답 ' + m);
+        break; // 다음 모델로
       }
-      if (r.status === 410 || r.status === 404) { last = new Error('HTTP ' + r.status + ' ' + m); break; }
+      if ([400, 403, 404, 410, 422].includes(r.status)) { last = new Error('HTTP ' + r.status + ' ' + m + ' ' + t.slice(0, 120)); break; }
       if (r.status === 429 || r.status >= 500) {
         last = new Error('HTTP ' + r.status + ' ' + t.slice(0, 150));
         await sleep(4000 * (attempt + 1));
         continue;
       }
-      throw new Error('HTTP ' + r.status + ' ' + t.slice(0, 200));
+      throw new Error('HTTP ' + r.status + ' ' + t.slice(0, 200)); // 401 등 키 문제
     }
   }
   throw last || new Error('모든 모델 사용 불가');
