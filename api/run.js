@@ -34,6 +34,13 @@ function planText(plan) {
   return t;
 }
 
+const MAX_CYCLE = 50;
+function cycleTask(n, fix) {
+  return fix
+    ? { prompt: '사이클 ' + n + ' 수정: 검토자가 넘긴 버그를 전부 고쳐. 멀쩡한 기능은 지우지 마. 파일이 있으면 고친 파일 전체를 같은 이름으로 출력하고, 뭘 고쳤는지 짧게 적어.' }
+    : { prompt: '사이클 ' + n + ' 검토: 현재 파일과 결과에서 실제 버그와 오류를 찾아 원인과 고칠 방법을 목록으로 적어. 이미 고친 건 반복하지 마. 버그가 없으면 가장 필요한 개선 1~3개를 골라. 코드 파일 전체는 출력하지 마.' };
+}
+
 const sys = (a, persona) => ({ role: 'system', content: '너는 ' + a.name + '야. 역할: ' + (persona || a.role || '팀원') });
 
 // 한 번에 한 단계만 한다. 상태는 job에 쌓이고 호출 뒤에 저장된다.
@@ -89,9 +96,6 @@ async function step(job, ctx) {
     return;
   }
 
-  if (job.phase === 'tasks') {
-    if (job.idx >= job.planTasks.length) { job.phase = 'final'; return; }
-
     // 한 팀원의 일 하나를 실행 (job은 건드리지 않음)
     const runTask = async (pt, results, files, next) => {
       const a = agents.find((x) => x.name === pt.agent);
@@ -111,9 +115,12 @@ async function step(job, ctx) {
     const record = (o, next) => {
       ev({ type: 'agent', name: o.a.name, color: o.a.color, text: o.text, files: o.pf.files });
       if (next && o.handoff) ev({ type: 'handoff', name: o.a.name, color: o.a.color, to: next, text: o.handoff });
-      o.pf.files.forEach((f) => upsertFile(job.files, f));
+      o.pf.files.forEach((f) => { if (!f.cut || !job.files.some((x) => x.name === f.name)) upsertFile(job.files, f); });
       job.results.push({ name: o.a.name, out: o.out, handoff: o.handoff });
     };
+
+  if (job.phase === 'tasks') {
+    if (job.idx >= job.planTasks.length) { job.phase = job.loop ? 'cycle' : 'final'; return; }
 
     if (job.mode === 'par') {
       const rest = job.planTasks.filter((t) => !t.done);
@@ -137,6 +144,33 @@ async function step(job, ctx) {
     if (o) record(o, next || sum.name);
     pt.done = true;
     job.idx++; job.done = job.idx;
+    return;
+  }
+
+  if (job.phase === 'cycle') {
+    // 정지는 사이클 사이(검토 시작 전)에서만 확인해서 돌던 사이클은 끝까지 돈다
+    if (!job.fix) {
+      const stop = await redis(['EXISTS', 'stop:' + job.id]);
+      if (stop || job.cycle >= MAX_CYCLE || job.fails >= 3) {
+        ev({ type: 'agent', name: '서버', color: '#38bdf8', text: stop ? '⏸ 사이클 정지 → 최종 결산' : job.fails >= 3 ? '⚠️ 3번 연속 실패해서 결산으로 넘어가' : '⚠️ ' + MAX_CYCLE + '사이클 도달 → 최종 결산' });
+        job.phase = 'final'; return;
+      }
+      job.cycle++;
+    }
+    const reviewer = agents.find((a) => a.name === '검토자') || members[0] || sum;
+    const fixer = agents.find((a) => a.name === '개발자') || members[0] || sum;
+    const a = job.fix ? fixer : reviewer, other = job.fix ? reviewer : fixer;
+    const o = await runTask(Object.assign({ agent: a.name }, cycleTask(job.cycle, job.fix)), job.results.slice(-4), job.files, other.name);
+    o.text = '🔁 사이클 ' + job.cycle + (job.fix ? ' · 수정' : ' · 버그 찾기') + '\n' + o.text;
+    record(o, other.name);
+    job.results = job.results.slice(-6);
+    job.fails = o.out.startsWith('실패:') ? job.fails + 1 : 0;
+    job.fix = !job.fix;
+    // 오래된 기록은 줄여서 저장 용량이 계속 늘지 않게
+    job.events.slice(0, -12).forEach((e, i) => {
+      if (e.text && e.text.length > 600) e.text = e.text.slice(0, 600) + '…';
+      if (e.files) e.files = e.files.filter((f) => !job.events.slice(i + 1).some((x) => (x.files || []).some((g) => g.name === f.name)));
+    });
     return;
   }
 

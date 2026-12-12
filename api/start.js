@@ -19,6 +19,7 @@ export default async function handler(req, res) {
     const job = {
       id, token, mission,
       models: Array.isArray(b.models) ? b.models.slice(0, 20).map(String) : [],
+      loop: !!b.loop, cycle: 0, fix: false, fails: 0,
       results: b.prev ? [{ name: '이전 작업', out: String(b.prev).slice(0, 6000), handoff: String(b.prev).slice(0, 3000) }] : [],
       files: Array.isArray(b.files) ? b.files.slice(0, 10).map((f) => ({ name: String(f.name), content: String(f.content) })) : [],
       mode: b.mode === 'par' ? 'par' : 'seq',
