@@ -80,25 +80,48 @@ async function step(job, deadline) {
 
   if (job.phase === 'tasks') {
     if (job.idx >= job.planTasks.length) { job.phase = 'final'; return; }
-    const pt = job.planTasks[job.idx];
-    const a = agents.find((x) => x.name === pt.agent);
-    if (!a) { job.idx++; job.done = job.idx; return; }
-    const fileAsk = pt.files && pt.files.length ? '\n- 꼭 만들어야 할 파일: ' + pt.files.join(', ') : '';
-    const instruction =
-      '미션: ' + job.mission + '\n\n[기획자 지시]\n- 너에게 맡긴 일: ' + pt.task +
-      '\n- 어떻게 할지: ' + (pt.how || '역할대로') + '\n- 필요한 앞 결과: ' + (pt.need || '없음') + fileAsk +
-      '\n\n[지금까지 팀 결과]\n' + job.context +
-      '\n\n위 지시대로만 해. 다른 팀원 일은 하지 마.\n\n[파일 만드는 법 - 파일이 필요할 때만]\n파일 내용은 반드시 아래 형식으로 출력해. 설명이랑 섞지 마.\n```file:파일명\n파일 전체 내용\n```';
-    try {
-      const raw = await llm(a.model, a.key, [sys(a), { role: 'user', content: instruction }], deadline);
-      const pf = parseFiles(raw);
-      ev({ type: 'agent', name: a.name, color: a.color, text: pf.clean, files: pf.files });
-      job.results.push({ name: a.name, out: pf.clean });
-      if (job.mode === 'seq') job.context += '\n\n[' + a.name + ' 결과]\n' + pf.clean;
-    } catch (e) {
-      if (e.message === 'DEADLINE') throw e;
-      ev({ type: 'agent', name: a.name, color: a.color, text: '❌ ' + e.message });
-      job.results.push({ name: a.name, out: '실패: ' + e.message });
+
+    // 한 팀원의 일 하나를 실행해서 { a, ok, ev, out } 로 돌려준다 (job은 건드리지 않음)
+    const runTask = async (pt, context) => {
+      const a = agents.find((x) => x.name === pt.agent);
+      if (!a) return null;
+      const fileAsk = pt.files && pt.files.length ? '\n- 꼭 만들어야 할 파일: ' + pt.files.join(', ') : '';
+      const instruction =
+        '미션: ' + job.mission + '\n\n[기획자 지시]\n- 너에게 맡긴 일: ' + pt.task +
+        '\n- 어떻게 할지: ' + (pt.how || '역할대로') + '\n- 필요한 앞 결과: ' + (pt.need || '없음') + fileAsk +
+        '\n\n[지금까지 팀 결과]\n' + context +
+        '\n\n위 지시대로만 해. 다른 팀원 일은 하지 마.\n\n[파일 만드는 법 - 파일이 필요할 때만]\n파일 내용은 반드시 아래 형식으로 출력해. 설명이랑 섞지 마.\n```file:파일명\n파일 전체 내용\n```';
+      try {
+        const info = {};
+        const raw = await llm(a.model, a.key, [sys(a), { role: 'user', content: instruction }], deadline, info);
+        const pf = parseFiles(raw);
+        const note = info.model && info.model !== a.model ? '(⚠️ ' + a.model + ' 안 돼서 ' + info.model + ' 로 대신 답함)\n' : '';
+        return { a, ev: { type: 'agent', name: a.name, color: a.color, text: note + pf.clean, files: pf.files }, out: pf.clean };
+      } catch (e) {
+        if (e.message === 'DEADLINE') throw e;
+        return { a, ev: { type: 'agent', name: a.name, color: a.color, text: '❌ ' + e.message }, out: '실패: ' + e.message };
+      }
+    };
+
+    if (job.mode === 'par') {
+      // 병렬: 배정된 팀원 전원을 동시에 돌린다 (결과는 기획자가 정한 순서대로 기록)
+      const rest = job.planTasks.slice(job.idx);
+      const outs = await Promise.all(rest.map((pt) => runTask(pt, job.context)));
+      outs.forEach((o) => {
+        if (!o) return;
+        ev(o.ev);
+        job.results.push({ name: o.a.name, out: o.out });
+      });
+      job.idx = job.planTasks.length; job.done = job.idx;
+      return;
+    }
+
+    // 순차: 앞 사람 결과를 다음 사람에게 넘긴다
+    const o = await runTask(job.planTasks[job.idx], job.context);
+    if (o) {
+      ev(o.ev);
+      job.results.push({ name: o.a.name, out: o.out });
+      job.context += '\n\n[' + o.a.name + ' 결과]\n' + o.out;
     }
     job.idx++; job.done = job.idx;
     return;
