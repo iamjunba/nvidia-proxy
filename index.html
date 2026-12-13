@@ -144,12 +144,14 @@ pre{white-space:pre-wrap;font-size:12px;background:#000;padding:10px;border-radi
 <div class="small" style="margin-top:8px">기획자가 미션을 보고 필요한 사람만 골라서 지시해.</div>
 <div class="small" id="srvHint" style="margin-top:4px"></div>
 <label class="row" style="margin:10px 0 0;font-size:14px;color:#eee"><input type="checkbox" id="loopMode" style="width:18px"> 🔁 연속 작업 (버그 찾기 → 수정 반복)</label>
+<label class="row" style="margin:8px 0 0;font-size:14px;color:#eee"><input type="checkbox" id="autoTest" style="width:18px" checked onchange="localStorage.setItem('nv_autotest',this.checked?'1':'0')"> 🐞 만든 HTML 실행해 보고 에러 자동 수정</label>
 <button class="btn ghost" id="resumeBtn" onclick="resumeJob()" style="display:none">⏯ 중단된 작업 이어하기</button>
 <button class="btn ghost" id="cancelBtn" onclick="srvCancel()" style="display:none">⏹ 서버 작업 중단</button>
 </div>
 
 <div class="progress" id="teamProgress" style="display:none"><div class="row" style="justify-content:space-between"><span id="progText"></span><button class="btn sm ghost" id="cycleBtn" onclick="stopCycle()" style="display:none;white-space:nowrap">⏸ 사이클 정지</button><button class="btn sm stopbtn" id="stopBtn" onclick="srvCancel()" style="display:none">⏹ 중단</button></div><div class="bar"><i id="progBar"></i></div><div class="small" id="progNote" style="margin-top:4px"></div></div>
 <div class="toolbar" id="teamTools" style="display:none"><button class="btn sm" onclick="newRoom()">🆕 새 방</button><button class="btn sm ghost" onclick="collapseAll(true)">모두 접기</button><button class="btn sm ghost" onclick="collapseAll(false)">모두 펴기</button><span class="small">최종만 펼쳐져 있어.</span></div>
+<select id="teamList" onchange="openRoom(this.value)" aria-label="저장된 팀 대화" style="display:none;width:100%;margin-bottom:8px"></select>
 <div id="fileShelf" style="display:none"></div>
 <div id="teamBox"></div>
 
@@ -175,6 +177,31 @@ pre{white-space:pre-wrap;font-size:12px;background:#000;padding:10px;border-radi
 
 <div class="card"><b>🧪 모델 검사</b><div class="small">실제로 답하는 모델만 목록에 남겨.</div><button class="btn ghost" id="modelBtn" onclick="checkModels()">작동 모델 검사</button><div class="small" id="modelOut" style="margin-top:8px;white-space:pre-line"></div></div>
 
+<div class="card"><div class="stephead"><span class="num">🤗</span><b>HF · 커스텀 모델</b></div>
+<div class="small" style="line-height:1.6">OpenAI 호환(<code>/v1/chat/completions</code>) 주소면 다 돼. HF Inference Providers, 또는 HF Space에 띄운 vLLM · Ollama · llama.cpp · TGI 같은 서버. 등록하면 모델 목록에 <b>hf:이름</b>으로 나와서 채팅 · 팀 분업 · 서버 모드에서 똑같이 골라 쓸 수 있어.</div>
+<div class="row" style="margin-top:8px;flex-wrap:wrap;gap:6px"><button class="btn sm ghost" onclick="hfPreset('router')">HF Router</button><button class="btn sm ghost" onclick="hfPreset('space')">HF Space</button><button class="btn sm ghost" onclick="hfPreset('endpoint')">전용 Endpoint</button></div>
+<input id="hfName" placeholder="이름 (영문·숫자·-_.  예: llama70b)" style="margin-top:8px">
+<input id="hfUrl" placeholder="주소 (예: https://router.huggingface.co/v1)" style="margin-top:6px">
+<input id="hfModel" placeholder="모델 ID (예: meta-llama/Llama-3.3-70B-Instruct)" style="margin-top:6px">
+<input id="hfToken" type="password" placeholder="HF 토큰 hf_… (공개 Space면 비워도 돼)" style="margin-top:6px">
+<label class="row" style="margin:8px 0 0;font-size:13px;color:#eee"><input type="checkbox" id="hfProxy" style="width:18px"> Vercel 프록시(api/custom.js)로만 호출</label>
+<div class="small">끄면 브라우저가 직접 부르고, CORS로 막히면 자동으로 프록시를 써. 프록시는 Vercel 주소가 있어야 해.</div>
+<button class="btn" style="margin-top:8px" onclick="addHf()">추가</button>
+<div id="hfList" style="margin-top:10px"></div>
+<details class="fold optbox"><summary><b style="font-size:13px">api/custom.js (프록시용 · 선택)</b><span class="chev">▾</span></summary><pre id="hfProxyCode"></pre><button class="btn ghost" onclick="navigator.clipboard.writeText($('hfProxyCode').textContent);alert('복사됨')">코드 복사</button></details>
+<div style="border-top:1px solid #333;margin-top:14px;padding-top:12px"><b>🧠 브라우저 안에서 돌리기</b> <span class="small" id="gpuState"></span>
+<div class="small" style="line-height:1.6;margin-top:4px">서버·토큰 없이 이 기기 GPU(WebGPU)로 돌려. 처음 한 번 모델을 내려받고(수백 MB~수 GB) 그 뒤로는 저장된 걸 써. 작은 모델만 현실적이고, 폰은 느리거나 안 될 수 있어. <b>서버 모드에서는 못 써</b> (채팅 · 이 폰에서 실행하는 팀 분업만).</div>
+<input id="webModel" list="webModels" placeholder="모델 ID (예: Qwen2.5-1.5B-Instruct-q4f16_1-MLC)" style="margin-top:8px">
+<datalist id="webModels"><option value="Qwen2.5-0.5B-Instruct-q4f16_1-MLC"><option value="Qwen2.5-1.5B-Instruct-q4f16_1-MLC"><option value="Qwen2.5-3B-Instruct-q4f16_1-MLC"><option value="Llama-3.2-1B-Instruct-q4f16_1-MLC"><option value="Llama-3.2-3B-Instruct-q4f16_1-MLC"><option value="SmolLM2-1.7B-Instruct-q4f16_1-MLC"><option value="gemma-2-2b-it-q4f16_1-MLC"></datalist>
+<div class="row" style="margin-top:6px;gap:6px;flex-wrap:wrap"><button class="btn sm ghost" onclick="loadWebList()">추천 목록 불러오기</button><button class="btn sm" onclick="addWeb()">추가</button></div>
+<div class="small" id="webListOut" style="margin-top:6px"></div>
+<div style="border-top:1px dashed #333;margin-top:12px;padding-top:10px"><b>📂 내 파일(.gguf) 돌리기</b>
+<div class="small" style="line-height:1.6;margin-top:4px">이 기기에 있는 GGUF 모델 파일을 골라서 브라우저 안에서 바로 돌려(wllama · llama.cpp). 인터넷 다운로드 없이 파일 그대로 쓰고, WebGPU가 되면 GPU를, 아니면 CPU를 써. Q4 양자화 1~3B 정도가 현실적이고 폰은 1B 이하가 안전해. 파일은 새로고침하면 다시 골라야 해.</div>
+<input type="file" id="ggufFile" hidden onchange="onGguf(this)">
+<button class="btn sm" style="margin-top:8px" onclick="pickGguf(-1)">📂 .gguf 파일 고르기</button>
+<div class="small" id="ggufOut" style="margin-top:6px;white-space:pre-line"></div></div></div>
+<div class="small" style="margin-top:10px">⚠️ 토큰은 이 기기 저장소에 저장돼(키와 같은 방식). 서버 모드를 쓰면 작업 동안 서버에도 전달돼.</div></div>
+
 <div class="card"><div class="stephead"><span class="num">3</span><b>Vercel 코드</b></div>
 <div class="small">배포할 때 필요한 파일이야. 한 번만 하면 돼.</div>
 <details class="fold optbox"><summary><b style="font-size:13px">api/nvidia.js</b><span class="chev">▾</span></summary><pre id="vercelCode"></pre><button class="btn ghost" onclick="copyCode()">코드 복사</button></details>
@@ -199,7 +226,30 @@ pre{white-space:pre-wrap;font-size:12px;background:#000;padding:10px;border-radi
 const ALL_MODELS=["nvidia/nemotron-3-ultra-550b-a55b", "nvidia/nemotron-3.5-lightning-30b-a3b", "z-ai/glm-5.3-flash", "moonshotai/kimi-k3.1-pro", "minimaxai/minimax-m3.1-flash", "mistralai/mistral-large-4-1t-a52b", "stepfun-ai/step-5-preview", "poolside/laguna-xs-2.1", "nvidia/nemotron-3.5-super-vl-120b-a12b"];
 let MODELS=JSON.parse(localStorage.getItem('nv_models')||'null');
 if(!Array.isArray(MODELS)||!(MODELS=MODELS.filter(m=>ALL_MODELS.includes(m))).length) MODELS=ALL_MODELS.slice();
-function parseFiles(text){
+/* HF / 커스텀(OpenAI 호환) 모델: 목록에는 'hf:이름' 으로 들어간다 */
+let CUSTOM=[]; try{ CUSTOM=JSON.parse(localStorage.getItem('nv_custom')||'[]'); if(!Array.isArray(CUSTOM)) CUSTOM=[]; }catch(e){ CUSTOM=[]; }
+const isHf=m=>/^(hf|web):/.test(String(m)); /* hf: 원격 OpenAI 호환 · web: 이 기기 브라우저(WebGPU) */
+const isWeb=m=>String(m).startsWith('web:');
+const cid=c=>(c.local?'web:':'hf:')+c.name;
+const hfCfg=m=>CUSTOM.find(c=>cid(c)===m);
+function syncCustom(){ MODELS=MODELS.filter(m=>!isHf(m)).concat(CUSTOM.map(cid)); }
+syncCustom();
+function applyEdits(src,body){
+  const pairs=[...body.matchAll(/^<{5,}[^\n]*\n([\s\S]*?)^={5,}[ \t]*\n([\s\S]*?)^>{5,}[^\n]*$/gm)];
+  let out=src.replace(/\r/g,''), ok=0, bad=0;
+  for(const m of pairs){
+    const find=m[1].replace(/\n$/,''), put=m[2].replace(/\n$/,'');
+    const parts=find.trim()?('\n'+out+'\n').split('\n'+find+'\n'):[];
+    if(parts.length===2){ out=(parts[0]+'\n'+put+'\n'+parts[1]).slice(1,-1); ok++; continue; }
+    /* 들여쓰기·줄끝 공백만 다른 경우 */
+    const L=out.split('\n'), F=find.split('\n').map(x=>x.trim()), hit=[];
+    for(let i=0;i+F.length<=L.length;i++) if(F.every((x,k)=>L[i+k].trim()===x)) hit.push(i);
+    if(find.trim()&&hit.length===1){ L.splice(hit[0],F.length,...put.split('\n')); out=L.join('\n'); ok++; } else bad++;
+  }
+  return {content:out,ok,bad:pairs.length?bad:1};
+}
+function upsertLocal(list,f){ const i=list.findIndex(x=>x.name===f.name); if(i<0) list.push(f); else list[i]=f; }
+function parseFiles(text,base){
   const lines=String(text||'').replace(/\r/g,'').split('\n'), files=[], out=[];
   for(let i=0;i<lines.length;i++){
     const m=lines[i].match(/^\s*(`{3,})\s*(.*?)\s*$/);
@@ -207,6 +257,14 @@ function parseFiles(text){
     const close=new RegExp('^\\s*`{'+m[1].length+',}\\s*$'), body=[];
     let j=i+1; while(j<lines.length&&!close.test(lines[j])) body.push(lines[j++]);
     const info=m[2], content=body.join('\n');
+    const ed=info.match(/^edit:\s*(.+)$/i);
+    if(ed){
+      const name=ed[1].trim(), prev=files.find(f=>f.name===name)||(base||[]).find(f=>f.name===name);
+      const r=prev?applyEdits(prev.content,content):{ok:0,bad:1};
+      if(r.ok){ upsertLocal(files,{name,content:r.content}); out.push('✂️ '+name+' '+r.ok+'곳 수정'); }
+      if(r.bad) out.push('⚠️ '+name+' 수정 '+r.bad+'곳은 원본과 안 맞아 적용 못 했어. 다음엔 전체 파일을 출력해야 해.');
+      i=j; continue;
+    }
     const f=info.match(/^file:\s*(.+)$/i)||info.match(/([\w가-힣.\/-]+\.(?:html?|css|js|py|md|txt|json|csv|svg))$/i);
     let name=f?f[1].trim():'';
     if(!name&&/<!doctype html|<html[\s>]/i.test(content.slice(0,500))) name='index.html';
@@ -220,7 +278,7 @@ function parseFiles(text){
   }
   return {clean,files};
 }
-function upsertFile(list,f){ const i=list.findIndex(x=>x.name===f.name); if(i<0) list.push(f); else list[i]=f; }
+function upsertFile(list,f){ const i=list.findIndex(x=>x.name===f.name); if(i<0) list.push(f); else { if(list[i].content!==f.content&&list!==att.q&&list!==att.mission) saveVersion(f.name,list[i].content); list[i]=f; } }
 function splitHandoff(text){
   const p=String(text||'').split(/\n\s*#{1,4}\s*인수인계[^\n]*\n/);
   if(p.length<2) return {body:String(text||''),handoff:''};
@@ -232,8 +290,9 @@ function teamInput(mission,pt,results,files,next){
   const last=results[results.length-1];
   if(last) s+='\n\n[📨 '+last.name+'이(가) 너에게 넘긴 것 - 반드시 이걸 토대로 작업해]\n'+(last.handoff||last.out.slice(0,3000));
   if(results.length) s+='\n\n[앞 팀원들 작업 결과]\n'+results.map(r=>'## '+r.name+'\n'+r.out.slice(0,6000)).join('\n\n');
-  if(files.length) s+='\n\n[현재 파일 - 고칠 땐 처음부터 끝까지 전체를 같은 파일명으로 다시 출력]\n'+files.map(f=>'```file:'+f.name+'\n'+f.content+'\n```').join('\n\n');
+  if(files.length) s+='\n\n[현재 파일 - 고칠 땐 전체를 다시 쓰지 말고 바뀌는 부분만 아래 [수정 형식]으로]\n'+files.map(f=>'```file:'+f.name+'\n'+f.content+'\n```').join('\n\n');
   s+='\n\n[규칙]\n- 앞에서 이미 한 건 반복하지 말고 이어서 발전시켜.\n- 파일이 필요하면 아래 형식으로, "..."나 "생략" 없이 전체를 출력해.\n```file:index.html\n파일 전체 내용\n```';
+  if(files.length) s+='\n- [수정 형식] SEARCH에는 원본에 딱 한 번 나오는 줄들을 글자 그대로 복사해. 여러 곳이면 블록 안에 반복해.\n```edit:파일명\n<<<<<<< SEARCH\n원래 코드\n=======\n새 코드\n>>>>>>> REPLACE\n```';
   s+='\n- 답 맨 끝에 반드시 "### 인수인계" 제목을 쓰고, '+(next?next+'에게':'마지막 정리 담당에게')+' 넘길 핵심 정보와 다음에 할 일을 5줄 이내로 적어.';
   return s;
 }
@@ -301,6 +360,7 @@ function fillQ(t){ $('q').value=t; $('q').focus(); autoGrow($('q')); }
 function render(){
  const cm=$('chatModel').value, ck=$('chatKey').value;
  $('vercelUrl').value=vercelUrl;
+ renderHf();
  $('chatModel').innerHTML=MODELS.map(m=>`<option value="${m}">${shortModel(m)}</option>`).join('');
  if(cm&&MODELS.includes(cm)) $('chatModel').value=cm;
  $('chatKey').innerHTML=keys.length?keys.map((k,i)=>`<option value="${i}">${esc(k.name||('키 '+(i+1)))}</option>`).join(''):'<option value="">키 없음</option>';
@@ -354,13 +414,14 @@ async function testConn(){
 
 async function call(model,keyIdx,messages){
  const first=MODELS.includes(model)?model:MODELS[0]; let last=null;
- for(const m of [first,...MODELS.filter(x=>x!==first)]){
+ for(const m of (isWeb(first)?[first]:[first,...MODELS.filter(x=>x!==first&&!isWeb(x))])){ /* 내 기기 모델은 실패해도 몰래 클라우드로 넘기지 않음 */
   try{ return await callOne(m,keyIdx,messages); }
   catch(e){ last=e; if(/HTTP (400|403|404|410|422|5\d\d)|빈 응답/.test(e.message)) continue; throw e; }
  }
  throw last;
 }
 async function callOne(model,keyIdx,messages){
+ if(isHf(model)) return callHf(model,messages);
  const base=(vercelUrl||'').replace(/\/$/,'');
  if(!base) throw new Error('설정에서 Vercel URL을 먼저 입력해');
  const key=(keys[keyIdx]||keys[0]||{}).value||'';
@@ -400,7 +461,7 @@ async function checkModels(){
    lines.push((good?'✅ ':r.status===429?'⏳ 요청 제한 ':'❌ '+r.status+' ')+shortModel(m));
   }catch(e){ lines.push('❌ 응답 없음 '+shortModel(m)); }
  }
- if(ok.length){ MODELS=ok; localStorage.setItem('nv_models',JSON.stringify(ok)); fixModels(); save(); lines.push('\n작동하는 '+ok.length+'개만 목록에 남겼어.'); }
+ if(ok.length){ localStorage.setItem('nv_models',JSON.stringify(ok)); MODELS=ok.slice(); syncCustom(); fixModels(); save(); lines.push('\n작동하는 '+ok.length+'개만 목록에 남겼어.'); }
  else lines.push('\n답한 모델이 없어서 목록은 그대로 뒀어.');
  out.textContent=lines.join('\n'); btn.disabled=false;
 }
@@ -542,12 +603,13 @@ async function inlineImages(html){
  }
  return html;
 }
-function fileCardEl(f){
+function fileCardEl(f,inChat){
   const el=document.createElement('div'); el.className='filecard';
   const html=/\.html?$/i.test(f.name);
   el.innerHTML=`<div style="min-width:0"><b>${html?'🌐':'📄'} ${esc(f.name)}</b><div class="small">${f.content.length}자${f.cut?' · ⚠️ 잘렸을 수 있음':''}</div></div><div class="row">${html?'<button class="btn sm ghost pv">보기</button>':''}<button class="filedl">⬇ 받기</button></div>`;
   el.querySelector('.filedl').onclick=async()=>downloadFile(f.name,html?await inlineImages(f.content):f.content);
   if(html) el.querySelector('.pv').onclick=()=>previewFile(f);
+  if(!inChat&&(versions()[f.name]||[]).length){ const v=document.createElement('button'); v.className='btn sm ghost'; v.textContent='🕘'; v.setAttribute('aria-label','이전 버전'); v.onclick=()=>showVersions(f.name); el.querySelector('.row').prepend(v); }
   return el;
 }
 function handoffEl(from,to,text,color){ const el=talkEl(from+' → '+to,color,'📨 '+to+'에게 전달\n'+text,false); el.querySelector('.avatar').textContent='📨'; return el; }
@@ -560,10 +622,11 @@ function renderShelf(){
   all.forEach(f=>shelf.appendChild(fileCardEl(f)));
 }
 function talkEl(name,color,text,isFinal){
- if(String(name).includes('→')) return talkElBase(name,color,text,isFinal);
+ if(String(name).includes('→')){ logTalk({name,color,text,final:false}); return talkElBase(name,color,text,isFinal); }
  const s=splitImages(text);
  if(!s.tags.length&&name==='화가'&&!/^(❌|⏸|📎)/.test(text)&&text.trim()) s.tags.push({name:'art-'+Date.now()%100000+'.jpg',prompt:text.slice(0,1500)});
  if(!isFinal) rememberImages(s.tags);
+ logTalk({name,color,text,final:!!isFinal});
  const el=talkElBase(name,color,s.clean,isFinal);
  if(!isFinal) s.tags.forEach(t=>el.querySelector('.talkbody').appendChild(imageCard(t.name,t.prompt)));
  return el;
@@ -589,7 +652,7 @@ const curChat=()=>chats.find(c=>c.id===chatId);
 function msgEl(m){
  const d=document.createElement('div');
  if(m.role==='user'){ d.className='msg user'; d.textContent=m.content+(m.files||[]).map(f=>'\n📎 '+f.name).join(''); return d; }
- const pf=parseFiles(m.content), s=splitImages(pf.clean); d.className='msg ai'; d.textContent=s.clean; pf.files.forEach(f=>d.appendChild(fileCardEl(f))); s.tags.forEach(t=>d.appendChild(imageCard(t.name,t.prompt))); return d;
+ const pf=parseFiles(m.content), s=splitImages(pf.clean); d.className='msg ai'; d.textContent=s.clean; pf.files.forEach(f=>d.appendChild(fileCardEl(f,true))); s.tags.forEach(t=>d.appendChild(imageCard(t.name,t.prompt))); return d;
 }
 function renderChat(){
  const c=curChat(), box=$('chatBox'); box.innerHTML='';
@@ -661,11 +724,11 @@ function saveRoom(text,final,files){ const r=getRoom()||{mission:text}; r.last=t
 function roomHint(){ $('mission').placeholder=getRoom()?'이어서 시킬 일… (새 주제는 🆕)':'미션을 입력해…'; }
 function followMission(text,room){ return '[후속 지시] '+text+'\n\n(이어서 하는 작업이야. 원래 미션: '+String(room.mission).slice(0,500)+(room.files.length?' / 현재 파일: '+room.files.map(f=>f.name).join(', ')+' - 고칠 땐 기존 파일을 수정해':'')+')'+imgNote(teamImages()); }
 function prevText(room){ return '원래 미션: '+String(room.mission).slice(0,500)+'\n직전 지시: '+String(room.last).slice(0,500)+'\n직전 결과:\n'+room.final; }
-function myBubble(text){ const me=document.createElement('div'); me.className='talk me'; me.innerHTML='<div class="talkbody"><div class="bubble">'+esc(text)+'</div><div class="talktime" style="text-align:right">나</div></div>'; return me; }
+function myBubble(text){ logTalk({me:true,text}); const me=document.createElement('div'); me.className='talk me'; me.innerHTML='<div class="talkbody"><div class="bubble">'+esc(text)+'</div><div class="talktime" style="text-align:right">나</div></div>'; return me; }
 const MAX_CYCLE = 50;
 function cycleTask(n, fix) {
   return fix
-    ? { prompt: '사이클 ' + n + ' 수정: 검토자가 넘긴 버그를 전부 고쳐. 멀쩡한 기능은 지우지 마. 파일이 있으면 고친 파일 전체를 같은 이름으로 출력하고, 뭘 고쳤는지 짧게 적어.' }
+    ? { prompt: '사이클 ' + n + ' 수정: 검토자가 넘긴 버그를 전부 고쳐. 멀쩡한 기능은 지우지 마. 파일은 바뀌는 부분만 [수정 형식]으로 출력하고, 뭘 고쳤는지 짧게 적어.' }
     : { prompt: '사이클 ' + n + ' 검토: 현재 파일과 결과에서 실제 버그와 오류를 찾아 원인과 고칠 방법을 목록으로 적어. 이미 고친 건 반복하지 마. 버그가 없으면 가장 필요한 개선 1~3개를 골라. 코드 파일 전체는 출력하지 마.' };
 }
 function cycleUI(show,stopping){ const b=$('cycleBtn'); b.style.display=show?'inline-block':'none'; b.disabled=!!stopping; b.textContent=stopping?'이번 사이클 후 결산':'⏸ 사이클 정지'; }
@@ -680,7 +743,8 @@ function takeAtt(mission,room){
  if(added.length) mission+='\n(첨부 파일: '+added.map(f=>f.name).join(', ')+')';
  return {mission,added,files};
 }
-async function runTeam(){
+async function runTeam(isAuto){
+ autoRunning=isAuto===true;
  let mission=$('mission').value.trim(); if(!mission&&att.mission.length) mission='첨부 파일을 확인하고 개선해'; if(!mission) return alert('미션을 입력해');
  if($('srvMode')&&$('srvMode').checked) return runServerTeam(mission);
  if(jobRunning) return alert('이미 팀이 실행 중이야');
@@ -690,7 +754,7 @@ async function runTeam(){
  const tk=takeAtt(mission,room); mission=tk.mission+paintNote();
  $('mission').value=''; autoGrow($('mission'));
  const box=$('teamBox');
- const mode=room||tk.files.length||$('loopMode').checked?'seq':$('mode').value;
+ const mode=room||tk.files.length||loopOn()?'seq':$('mode').value;
  const planner=agents.find(a=>a.name==='기획자')||agents[0];
  const members=agents.filter(a=>a.name!=='기획자'&&a.name!=='요약가');
  const head=document.createElement('div'); head.className='groupchat';
@@ -714,7 +778,7 @@ async function runTeam(){
  }catch(e){ typing.remove(); chatArea.appendChild(talkEl(planner.name,planner.color,'기획자 배정 실패: '+e.message+' → 전원 기본 순서로 진행',false)); }
  const planTasks = plan ? plan.tasks : members.map(a=>({agent:a.name, task:a.role, how:'역할대로', need:''}));
  (chatArea.parentElement.querySelector('.members')||{}).innerHTML=agents.map(a=>{ if(a.name==='기획자'||a.name==='요약가') return `<span class="member">${esc(a.name)}</span>`; return `<span class="member ${planTasks.some(t=>t.agent===a.name)?'':'off'}">${esc(a.name)}</span>`; }).join('');
- job={mission,text,mode,loop:$('loopMode').checked,cycle:0,fix:false,results:room?[{name:'이전 작업',out:prevText(room),handoff:prevText(room)}]:[],done:0,total:planTasks.length+1,planTasks,files:tk.files};
+ job={mission,text,mode,loop:loopOn(),cycle:0,fix:false,results:room?[{name:'이전 작업',out:prevText(room),handoff:prevText(room)}]:[],done:0,total:planTasks.length+1,planTasks,files:tk.files};
  saveJob(); setProg();
  if($('bgKeep')?.checked) await keepAwake(true);
  await runJob(chatArea);
@@ -735,7 +799,7 @@ async function runJob(box){
   box.appendChild(typing);
   try{
    const sp=splitHandoff(await agentCall(a, teamInput(job.mission,pt,seq?job.results:[],seq?job.files:[],seq?next:null), pt.persona));
-   const pf=parseFiles(sp.body); typing.remove();
+   const pf=parseFiles(sp.body,job.files); typing.remove();
    const tel=talkEl(a.name,a.color,pf.clean,false); box.appendChild(tel); addFiles(tel,pf.files);
    if(seq&&sp.handoff) box.appendChild(handoffEl(a.name,next||sum.name,sp.handoff,a.color));
    job.results.push({name:a.name,out:pf.clean,handoff:sp.handoff});
@@ -758,8 +822,10 @@ async function runJob(box){
    $('progText').textContent='🔁 '+label;
    const t=talkTypingEl(a.name,a.color,label+' 중'); box.appendChild(t);
    try{
-    const sp=splitHandoff(await agentCall(a,teamInput(job.mission,cycleTask(job.cycle,job.fix),job.results.slice(-4),job.files,other.name)));
-    const pf=parseFiles(sp.body); t.remove();
+    const task=cycleTask(job.cycle,job.fix);
+    if(!job.fix){ const errs=await testFiles(job.files); if(errs) task.prompt+='\n\n[실제로 실행해 보니 난 에러 - 이것부터 분석해]\n'+errs; }
+    const sp=splitHandoff(await agentCall(a,teamInput(job.mission,task,job.results.slice(-4),job.files,other.name)));
+    const pf=parseFiles(sp.body,job.files); t.remove();
     const el=talkEl(a.name,a.color,'🔁 '+label+'\n'+pf.clean,false); box.appendChild(el);
     addFiles(el,pf.files.filter(f=>!f.cut||!job.files.some(x=>x.name===f.name)));
     if(sp.handoff) box.appendChild(handoffEl(a.name,other.name,sp.handoff,a.color));
@@ -774,7 +840,7 @@ async function runJob(box){
  try{ const out=await agentCall(sum, finalInput(job.mission,job.results,job.files)); typing2.remove(); const el=talkEl('✅ 최종 - '+sum.name,sum.color,out,true); box.appendChild(el); const copy=document.createElement('button'); copy.className='btn ghost'; copy.textContent='최종 결과 복사'; copy.onclick=()=>{navigator.clipboard.writeText(out);alert('복사됨')}; el.querySelector('.talkbody').appendChild(copy); el.scrollIntoView({behavior:'smooth',block:'start'}); notifyDone('최종 결과가 나왔어'); }
  catch(e){ typing2.remove(); if(offline(e,sum)) return; box.appendChild(talkEl('최종',sum.color,'❌ '+e.message,true)); }
  saveRoom(job.text||job.mission,job.results.map(r=>r.name+': '+r.out.slice(0,600)).slice(-4).join('\n'),job.files);
- job.done=job.total; saveJob(); $('progBar').style.width='100%'; $('progText').textContent='✅ 완료'; jobRunning=false; const kept=job.files.slice(); clearJob(); srvFiles=kept; renderShelf(); stopKeepAlive(); setBg('대기 중'); await keepAwake(false);
+ job.done=job.total; saveJob(); $('progBar').style.width='100%'; $('progText').textContent='✅ 완료'; jobRunning=false; const kept=job.files.slice(); clearJob(); srvFiles=kept; renderShelf(); stopKeepAlive(); setBg('대기 중'); await keepAwake(false); setTimeout(()=>afterJob(kept),300);
 }
 function pauseJob(){ jobRunning=false; saveJob(); stopKeepAlive(); setBg('네트워크 끊김 - 이어하기 대기'); const rb=$('resumeBtn'); if(rb) rb.style.display='block'; keepAwake(false); }
 async function resumeJob(){
@@ -786,10 +852,204 @@ async function resumeJob(){
  renderShelf(); setProg();
  await runJob(box);
 }
+
+/* ===== HF · 커스텀 모델 ===== */
+const HF_PRESETS={
+ router:{url:'https://router.huggingface.co/v1',model:'meta-llama/Llama-3.3-70B-Instruct',ph:'hf_… (HF 토큰, Inference Providers 권한)'},
+ space:{url:'https://내아이디-스페이스이름.hf.space/v1',model:'모델이름',ph:'비공개 Space면 hf_… 토큰'},
+ endpoint:{url:'https://xxxx.endpoints.huggingface.cloud/v1',model:'tgi',ph:'hf_… 토큰'}
+};
+function hfPreset(k){ const p=HF_PRESETS[k]; $('hfUrl').value=p.url; $('hfModel').value=p.model; $('hfToken').placeholder=p.ph; if(!$('hfName').value) $('hfName').value=k==='router'?'hf-router':k==='space'?'hf-space':'hf-endpoint'; }
+function saveCustom(){ localStorage.setItem('nv_custom',JSON.stringify(CUSTOM)); syncCustom(); fixModels(); persist(); render(); }
+function addHf(){
+ const name=$('hfName').value.trim().replace(/[^A-Za-z0-9._-]/g,'-'), url=$('hfUrl').value.trim().replace(/\/+$/,''), model=$('hfModel').value.trim(), token=$('hfToken').value.trim();
+ if(!name||!url||!model) return alert('이름 · 주소 · 모델 ID는 꼭 넣어줘');
+ if(!/^https?:\/\//.test(url)) return alert('주소는 https:// 로 시작해야 해');
+ if(CUSTOM.some(c=>c.name===name)) return alert('같은 이름이 이미 있어');
+ CUSTOM.push({name,url,model,token,proxy:$('hfProxy').checked});
+ ['hfName','hfUrl','hfModel','hfToken'].forEach(i=>$(i).value=''); $('hfProxy').checked=false;
+ saveCustom();
+}
+function delHf(i){
+ if(!confirm(CUSTOM[i].name+' 지울까?')) return;
+ const c=CUSTOM[i];
+ if(c.kind==='gguf'){ delete GGUF_FILES[c.name]; if(ggufName===c.name) ggufFree(); } else if(c.local){ if(webEngineModel===c.model){ try{ webEngine&&webEngine.unload(); }catch(e){} webEngine=null; webEngineModel=''; } if(webLib&&confirm('내려받은 모델 파일(저장 공간)도 지울까?')){ try{ Promise.resolve(webLib.deleteModelAllInfoInCache(c.model)).catch(()=>{}); }catch(e){} } }
+ CUSTOM.splice(i,1); saveCustom();
+}
+function renderHf(){
+ const box=$('hfList'); if(!box) return;
+ box.innerHTML=CUSTOM.length?CUSTOM.map((c,i)=>`<div class="row" style="margin:6px 0;flex-wrap:wrap"><div style="flex:1;min-width:0"><b>${esc(cid(c))}</b>${c.kind==='gguf'?' <span class="small">· 내 파일(GGUF)</span>':c.local?' <span class="small">· 이 기기(WebGPU)</span>':c.proxy?' <span class="small">· 프록시</span>':''}<div class="small" style="overflow-wrap:anywhere">${esc(c.model)}${c.kind==='gguf'?' · '+Math.round((c.size||0)/1048576)+'MB<br>'+(GGUF_FILES[c.name]?'📂 파일 준비됨':'⚠️ 새로고침하면 파일을 다시 골라야 해 → 📂'):c.local?'':'<br>'+esc(c.url)}</div><div class="small" id="hfOut${i}" style="white-space:pre-line"></div></div>${c.kind==='gguf'?'<button class="btn sm ghost" onclick="pickGguf('+i+')">📂</button>':''}<button class="btn sm ghost" onclick="testHf(${i})">테스트</button><button class="btn sm ghost" onclick="delHf(${i})">삭제</button></div>`).join(''):'<div class="small">아직 등록한 모델이 없어.</div>';
+ const pc=$('hfProxyCode'); if(pc&&!pc.textContent) pc.textContent=HF_PROXY_CODE;
+ const g=$('gpuState'); if(g) g.textContent=navigator.gpu?'· ✅ 이 브라우저는 WebGPU 가능':'· ❌ 이 브라우저는 WebGPU 안 됨';
+}
+async function testHf(i){
+ const out=$('hfOut'+i); out.textContent='⏳ 호출 중… (잠든 Space는 1~3분 걸릴 수 있어)';
+ const t0=Date.now();
+ try{ const a=await callHf(cid(CUSTOM[i]),[{role:'user',content:'한 문장으로 인사해줘.'}],{max:64,once:true}); out.textContent='✅ '+Math.round((Date.now()-t0)/1000)+'초 · '+a.slice(0,120); }
+ catch(e){ out.textContent='❌ '+e.message.slice(0,300); }
+}
+async function callHf(model,messages,o){
+ o=o||{}; const c=hfCfg(model);
+ if(!c) throw new Error('HTTP 404 커스텀 모델 설정이 없어 '+model);
+ if(c.local) return callWeb(c,messages,o);
+ const url=c.url.replace(/\/+$/,'')+'/chat/completions';
+ const hdr=c.token?{Authorization:'Bearer '+c.token}:{};
+ const base=(vercelUrl||'').replace(/\/$/,'');
+ let via=!!(c.proxy&&base), full='', max=o.max||4096;
+ for(let part=0;part<(o.once?1:8);part++){
+  const msgs=full?messages.concat({role:'assistant',content:full},{role:'user',content:'글이 중간에 잘렸어. 설명이나 코드블록 시작 표시 없이, 끊긴 글자 바로 다음부터 이어서 써.'}):messages;
+  const body=JSON.stringify({model:c.model,messages:msgs,max_tokens:max,temperature:0.6,stream:false});
+  let r,t;
+  for(let w=0;w<8;w++){
+   const send=()=>via?fetch(base+'/api/custom',{method:'POST',headers:{'Content-Type':'application/json','x-target-url':url,...hdr},body,signal:AbortSignal.timeout(200000)})
+                    :fetch(url,{method:'POST',headers:{'Content-Type':'application/json',...hdr},body,signal:AbortSignal.timeout(200000)});
+   try{ r=await send(); }
+   catch(e){
+    if(!via&&base&&!(e&&e.name==='TimeoutError')){ via=true; try{ r=await send(); }catch(e2){ throw new Error('HF 호출 실패: '+e2.message); } }
+    else throw new Error(via?'HF 호출 실패: '+e.message:'브라우저에서 직접 호출이 막혔어(CORS). 위 api/custom.js를 Vercel에 올리고 주소를 넣어줘 ('+e.message+')');
+   }
+   t=await r.text();
+   // Space가 깨어나는 중이면 잠깐 기다렸다 다시
+   if((r.status===503||r.status===502||r.status===504)&&/loading|starting|sleep|building|estimated_time|<html/i.test(t)&&w<7){ setBg('HF 모델 깨우는 중 '+(w+1)+'/8'); await sleep(12000); continue; }
+   break;
+  }
+  if(!r.ok) throw new Error('HTTP '+r.status+' '+t.replace(/<[^>]+>/g,' ').slice(0,300));
+  let j; try{ j=JSON.parse(t); }catch(e){ throw new Error('JSON이 아닌 응답이 왔어(주소 끝에 /v1 이 맞는지 확인): '+t.slice(0,120)); }
+  const ch=j.choices&&j.choices[0]; if(!ch) throw new Error('HTTP 422 choices 없음 '+t.slice(0,150));
+  let out=String((ch.message&&ch.message.content)||'').replace(/<think>[\s\S]*?<\/think>/g,'');
+  if(full) out=out.replace(/^\s*```[^\n`]+\n/,'');
+  full+=out;
+  if(!out||ch.finish_reason!=='length') break;
+ }
+ if(!full.trim()) throw new Error('빈 응답 '+model);
+ return full.trim();
+}
+
+/* ===== 브라우저 안 모델 (WebLLM · WebGPU) ===== */
+const WEBLLM_URL='https://cdn.jsdelivr.net/npm/@mlc-ai/web-llm@0.2.89/+esm';
+let webLib=null, webEngine=null, webEngineModel='', webQ=Promise.resolve();
+function webStatus(t){
+ let d=$('webStatusBar');
+ if(!d){ d=document.createElement('div'); d.id='webStatusBar'; d.style.cssText='position:fixed;left:8px;right:8px;top:8px;z-index:99;background:#1a1a2e;border:1px solid #a78bfa;color:#eee;border-radius:10px;padding:8px 12px;font-size:12px;display:none;overflow-wrap:anywhere'; document.body.appendChild(d); }
+ d.style.display=t?'block':'none'; d.textContent=t||'';
+}
+async function webLoadLib(){
+ if(webLib) return webLib;
+ if(!navigator.gpu) throw new Error('HTTP 404 이 브라우저는 WebGPU를 지원하지 않아 (최신 Chrome · Edge, Android Chrome, iOS 18 이상 Safari)');
+ try{ webLib=await import(WEBLLM_URL); }catch(e){ throw new Error('HTTP 404 WebLLM 라이브러리를 못 불러왔어(인터넷 확인): '+e.message); }
+ return webLib;
+}
+async function webGetEngine(modelId){
+ const lib=await webLoadLib();
+ if(webEngine&&webEngineModel===modelId) return webEngine;
+ await ggufFree();
+ if(webEngine){ try{ await webEngine.unload(); }catch(e){} webEngine=null; webEngineModel=''; }
+ try{
+  webEngine=await lib.CreateMLCEngine(modelId,{initProgressCallback:p=>{ const t='🧠 '+modelId.split('-q4')[0]+' · '+Math.round((p.progress||0)*100)+'% '+String(p.text||'').slice(0,70); webStatus(t); setBg(t); }});
+ }catch(e){ webStatus(''); throw new Error('HTTP 422 브라우저 모델 로드 실패(GPU 메모리 부족일 수 있어, 더 작은 모델로): '+e.message); }
+ webStatus(''); webEngineModel=modelId; return webEngine;
+}
+function callWeb(c,messages,o){
+ o=o||{};
+ const run=async()=>{
+  const gg=c.kind==='gguf';
+  const eng=gg?await ggufGet(c):await webGetEngine(c.model); let full='';
+  const create=a=>gg?eng.createChatCompletion(a):eng.chat.completions.create(a);
+  for(let part=0;part<(o.once?1:6);part++){
+   const msgs=full?messages.concat({role:'assistant',content:full},{role:'user',content:'글이 중간에 잘렸어. 설명이나 코드블록 시작 표시 없이, 끊긴 글자 바로 다음부터 이어서 써.'}):messages;
+   let r; try{ r=await create({messages:msgs,max_tokens:o.max||1024,temperature:0.6,stream:false}); }
+   catch(e){ throw new Error('HTTP 422 브라우저 모델 오류(글이 너무 길면 컨텍스트 초과일 수 있어): '+(e&&e.message||e)); }
+   const ch=r.choices&&r.choices[0]; if(!ch) throw new Error('HTTP 422 choices 없음');
+   let out=String((ch.message&&ch.message.content)||'').replace(/<think>[\s\S]*?<\/think>/g,'').replace(/<think>[\s\S]*$/,'');
+   if(full) out=out.replace(/^\s*```[^\n`]+\n/,'');
+   full+=out;
+   if(!out||ch.finish_reason!=='length') break;
+  }
+  if(!full.trim()) throw new Error('빈 응답 '+c.model);
+  return full.trim();
+ };
+ const p=webQ.then(run); webQ=p.catch(()=>{}); return p; /* GPU 하나라서 한 번에 하나씩 */
+}
+function addWeb(){
+ const model=$('webModel').value.trim(); if(!model) return alert('모델 ID를 넣어줘');
+ const name='local-'+model.replace(/-q\d.*$/,'').replace(/[^A-Za-z0-9._-]/g,'-');
+ if(CUSTOM.some(c=>c.name===name)) return alert('이미 등록돼 있어');
+ CUSTOM.push({name,model,local:true}); $('webModel').value=''; saveCustom();
+}
+async function loadWebList(){
+ const o=$('webListOut'); o.textContent='불러오는 중…';
+ try{
+  const lib=await webLoadLib();
+  const l=lib.prebuiltAppConfig.model_list.filter(m=>m.vram_required_MB&&m.vram_required_MB<=4500&&/Instruct|-it-|Qwen3|SmolLM|Llama-3\.2|Phi/.test(m.model_id)).sort((a,b)=>a.vram_required_MB-b.vram_required_MB);
+  $('webModels').innerHTML=l.map(m=>'<option value="'+m.model_id+'">'+Math.round(m.vram_required_MB)+'MB</option>').join('');
+  o.textContent='✅ '+l.length+'개 · 입력칸을 눌러 고르면 돼 (숫자는 필요한 GPU 메모리)';
+ }catch(e){ o.textContent='❌ '+e.message.replace(/^HTTP \d+ /,''); }
+}
+
+/* ===== 내 GGUF 파일 (wllama) ===== */
+const WLLAMA_URL='https://cdn.jsdelivr.net/npm/@wllama/wllama@4.0.0/esm/index.js';
+const WLLAMA_WASM='https://cdn.jsdelivr.net/npm/@wllama/wllama@4.0.0/esm/wasm/wllama.wasm';
+const GGUF_FILES={}; let ggufLib=null, ggufW=null, ggufName='', ggufTarget=-1;
+async function ggufFree(){ if(ggufW){ const w=ggufW; ggufW=null; ggufName=''; try{ await w.exit(); }catch(e){} } }
+async function ggufGet(c){
+ const f=GGUF_FILES[c.name];
+ if(!f) throw new Error('HTTP 404 GGUF 파일을 다시 골라줘 (설정 → 🧠 목록의 📂 버튼)');
+ if(ggufW&&ggufName===c.name) return ggufW;
+ await ggufFree();
+ if(webEngine){ try{ await webEngine.unload(); }catch(e){} webEngine=null; webEngineModel=''; }
+ if(!ggufLib){ try{ ggufLib=await import(WLLAMA_URL); }catch(e){ throw new Error('HTTP 404 wllama 라이브러리를 못 불러왔어(인터넷 확인): '+e.message); } }
+ const tryLoad=async(extra)=>{
+  const w=new ggufLib.Wllama({default:WLLAMA_WASM},{suppressNativeLog:true});
+  try{ await w.loadModel([f],Object.assign({n_ctx:4096},extra)); }catch(e){ try{ await w.exit(); }catch(x){} throw e; }
+  return w;
+ };
+ webStatus('📂 '+c.model+' 읽는 중… (큰 파일은 1~2분 걸려)'); setBg('GGUF 파일 읽는 중');
+ let w;
+ try{ w=await tryLoad({}); }
+ catch(e){ try{ webStatus('📂 GPU 실패 → CPU로 다시 읽는 중…'); w=await tryLoad({n_gpu_layers:0}); }catch(e2){ webStatus(''); throw new Error('HTTP 422 GGUF 로드 실패(메모리 부족이면 더 작은 모델로): '+(e2&&e2.message||e2)); } }
+ webStatus(''); ggufW=w; ggufName=c.name; return w;
+}
+function pickGguf(i){ ggufTarget=i; const f=$('ggufFile'); f.value=''; f.click(); }
+async function onGguf(inp){
+ const f=inp.files&&inp.files[0]; const o=$('ggufOut'); if(!f) return;
+ const magic=new Uint8Array(await f.slice(0,4).arrayBuffer());
+ if(!(magic[0]===71&&magic[1]===71&&magic[2]===85&&magic[3]===70)){ o.textContent='❌ GGUF 파일이 아니야: '+f.name; return; }
+ if(ggufTarget>=0&&CUSTOM[ggufTarget]&&CUSTOM[ggufTarget].kind==='gguf'){
+  const c=CUSTOM[ggufTarget]; GGUF_FILES[c.name]=f; c.model=f.name; c.size=f.size; if(ggufName===c.name) await ggufFree();
+  o.textContent='✅ 파일 연결: '+f.name; saveCustom(); return;
+ }
+ const name='gguf-'+f.name.replace(/\.gguf$/i,'').replace(/[^A-Za-z0-9._-]/g,'-').slice(0,40);
+ if(CUSTOM.some(c=>c.name===name)){ GGUF_FILES[name]=f; o.textContent='이미 있어서 파일만 다시 연결했어'; saveCustom(); return; }
+ GGUF_FILES[name]=f; CUSTOM.push({name,model:f.name,local:true,kind:'gguf',size:f.size});
+ o.textContent='✅ 추가됨 → 모델 목록에 web:'+name+' · 아래 목록에서 테스트해 봐'; saveCustom();
+}
+const HF_PROXY_CODE=`export const maxDuration = 300;
+// HF(huggingface.co, *.hf.space)와 CUSTOM_ALLOW 환경변수(쉼표로 구분한 호스트)에 적은 주소만 중계해.
+export default async function handler(req, res) {
+  res.setHeader('Access-Control-Allow-Origin', '*');
+  res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, x-target-url');
+  if (req.method === 'OPTIONS') return res.status(200).end();
+  if (req.method !== 'POST') return res.status(405).json({ error: 'POST only' });
+  let u;
+  try { u = new URL(String(req.headers['x-target-url'] || '')); } catch (e) { return res.status(400).json({ error: 'x-target-url 필요' }); }
+  const extra = (process.env.CUSTOM_ALLOW || '').split(',').map((s) => s.trim()).filter(Boolean);
+  const ok = u.protocol === 'https:' && (/(^|\\.)hf\\.space$/.test(u.hostname) || /(^|\\.)huggingface\\.(co|cloud)$/.test(u.hostname) || extra.includes(u.hostname));
+  if (!ok) return res.status(403).json({ error: '허용 안 된 호스트: ' + u.hostname });
+  const headers = { 'Content-Type': 'application/json' };
+  if (req.headers.authorization) headers.Authorization = req.headers.authorization;
+  try {
+    const r = await fetch(u.toString(), { method: 'POST', headers, body: JSON.stringify(req.body), signal: AbortSignal.timeout(280000) });
+    const t = await r.text();
+    res.status(r.status);
+    res.setHeader('Content-Type', r.headers.get('content-type') || 'application/json');
+    return res.send(t);
+  } catch (e) { return res.status(502).json({ error: e.message }); }
+}`;
 function copyCode(){navigator.clipboard.writeText($('vercelCode').textContent);alert('복사됨');}
 
 /* ===== 서버 모드: 작업은 Vercel 서버가 돌리고, 이 화면은 결과만 받아 보여준다 ===== */
-const SERVER_FILES={"api/_lib.js": "export const MODELS = [\"nvidia/nemotron-3-ultra-550b-a55b\", \"nvidia/nemotron-3.5-lightning-30b-a3b\", \"z-ai/glm-5.3-flash\", \"moonshotai/kimi-k3.1-pro\", \"minimaxai/minimax-m3.1-flash\", \"mistralai/mistral-large-4-1t-a52b\", \"stepfun-ai/step-5-preview\", \"poolside/laguna-xs-2.1\", \"nvidia/nemotron-3.5-super-vl-120b-a12b\"];\n// 예전 이름으로 저장된 모델 ID를 정식 ID로 바꿔준다\nconst ALIAS = { 'nvidia/nemotron-3.5-lightning-30b': 'nvidia/nemotron-3.5-lightning-30b-a3b' };\nexport const normModel = (m) => ALIAS[m] || m;\nconst RURL = process.env.UPSTASH_REDIS_REST_URL || process.env.KV_REST_API_URL;\nconst RTOK = process.env.UPSTASH_REDIS_REST_TOKEN || process.env.KV_REST_API_TOKEN;\n\nexport const sleep = (ms) => new Promise((r) => setTimeout(r, ms));\n\nexport function cors(req, res) {\n  res.setHeader('Access-Control-Allow-Origin', '*');\n  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');\n  res.setHeader('Access-Control-Allow-Headers', 'Content-Type');\n  if (req.method === 'OPTIONS') { res.status(200).end(); return true; }\n  return false;\n}\n\nexport async function redis(cmd) {\n  if (!RURL || !RTOK) throw new Error('Redis 환경변수 없음 (Vercel Storage에서 Upstash Redis 연결 필요)');\n  const r = await fetch(RURL, {\n    method: 'POST',\n    headers: { Authorization: 'Bearer ' + RTOK, 'Content-Type': 'application/json' },\n    body: JSON.stringify(cmd),\n  });\n  const j = await r.json();\n  if (j.error) throw new Error('Redis: ' + j.error);\n  return j.result;\n}\n\nexport async function getJob(id) {\n  if (!/^[a-f0-9]{32}$/.test(id)) return null;\n  const v = await redis(['GET', 'job:' + id]);\n  return v ? JSON.parse(v) : null;\n}\n\nexport async function saveJob(job) {\n  job.updated = Date.now();\n  await redis(['SET', 'job:' + job.id, JSON.stringify(job), 'EX', 86400]);\n}\n\n// 끝난 작업에서 API 키를 지운다\nexport function scrub(job) {\n  (job.agents || []).forEach((a) => { a.key = ''; });\n}\n\n// 다음 실행을 깨운다 (run.js는 바로 202를 돌려주고 실제 일은 백그라운드에서 한다)\nexport async function trigger(host, id, token) {\n  await fetch('https://' + host + '/api/run?id=' + id, {\n    method: 'POST',\n    headers: { 'x-token': token },\n  });\n}\n\n// SSE 스트림을 읽어서 content 를 모은다. onDelta({text, think, thinkChars}) 로 실시간 알림\nasync function readStream(r, onDelta, onChunk, meta) {\n  const reader = r.body.getReader();\n  const dec = new TextDecoder();\n  let buf = '', content = '', thinkChars = 0;\n  for (;;) {\n    const { done, value } = await reader.read();\n    if (done) break;\n    if (onChunk) onChunk();\n    buf += dec.decode(value, { stream: true });\n    let i;\n    while ((i = buf.indexOf('\\n')) >= 0) {\n      const line = buf.slice(0, i).trim();\n      buf = buf.slice(i + 1);\n      if (!line.startsWith('data:')) continue;\n      const d = line.slice(5).trim();\n      if (d === '[DONE]') continue;\n      let j; try { j = JSON.parse(d); } catch (e) { continue; }\n      if (meta && j.choices && j.choices[0] && j.choices[0].finish_reason) meta.finish = j.choices[0].finish_reason;\n      const dl = j.choices && j.choices[0] && j.choices[0].delta;\n      if (!dl) continue;\n      if (dl.content) { content += dl.content; if (onDelta) onDelta({ text: content, think: false, thinkChars }); }\n      else { const rc = dl.reasoning_content || dl.reasoning; if (rc) { thinkChars += rc.length; if (onDelta) onDelta({ text: content, think: true, thinkChars }); } }\n    }\n  }\n  return content;\n}\n\n// NVIDIA 호출(스트리밍): 404/410/400/403/422/빈 응답은 다음 모델로, 429/5xx/네트워크 오류는 재시도\n// info.model 에 실제로 답한 모델, opts.onDelta 로 실시간 글, opts.signal 로 중단('CANCELLED')\nexport async function llm(model, key, messages, deadline, info, opts) {\n  opts = opts || {};\n  const list = opts.models && opts.models.length ? opts.models : MODELS;\n  const first = list.includes(normModel(model)) ? normModel(model) : list[0];\n  const order = [first].concat(list.filter((m) => m !== first));\n  let last = null;\n  for (const m of order) {\n    let full = opts.resume || '', parts = 0, small = false;\n    const thinker = m.startsWith('z-ai/'); // GLM은 추론 모델: 생각하다 토큰이 바닥나 빈 답이 오는 걸 막는다\n    const lightning = m.indexOf('nemotron-3.5-lightning') >= 0; // 라이트닝은 생각 모드를 꺼야 빠르다\n    for (let attempt = 0; attempt < 2; attempt++) {\n      if (opts.signal && opts.signal.aborted) throw new Error('CANCELLED');\n      const left = deadline ? deadline - Date.now() : 100000;\n      if (left < 8000) throw Object.assign(new Error('DEADLINE'), { partial: full });\n      const msgs = full ? messages.concat({ role: 'assistant', content: full }, { role: 'user', content: '글이 중간에 잘렸어. 설명이나 코드블록 시작 표시 없이, 끊긴 글자 바로 다음부터 이어서 써.' }) : messages;\n      const body = { model: m, messages: msgs, max_tokens: small ? 4096 : 16000, temperature: 0.6, stream: true };\n      if (thinker) body.reasoning_effort = 'low';\n      if (lightning) body.chat_template_kwargs = { enable_thinking: false };\n      if (opts.onTry) opts.onTry(m, attempt);\n      const tsig = AbortSignal.timeout(left);\n      // 정체 감지: 첫 응답이 30초, 그 뒤 청크 사이가 25초 넘게 없으면 이 모델을 포기하고 다음 모델로\n      const stall = new AbortController();\n      let stallT = null;\n      const arm = (ms) => { clearTimeout(stallT); stallT = setTimeout(() => stall.abort(), ms); };\n      const sigs = [tsig, stall.signal]; if (opts.signal) sigs.push(opts.signal);\n      const sig = AbortSignal.any(sigs);\n      let r, t, out = null;\n      const meta = {};\n      arm(120000);\n      let cur = '';\n      try {\n        r = await fetch('https://integrate.api.nvidia.com/v1/chat/completions', {\n          method: 'POST',\n          headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key },\n          body: JSON.stringify(body),\n          signal: sig,\n        });\n        if (r.status === 202) { clearTimeout(stallT); last = new Error('대기열(202) ' + m); break; }\n        if (r.ok) out = await readStream(r, (d) => { cur = d.text; if (opts.onDelta) opts.onDelta(Object.assign({}, d, { text: full + d.text })); }, () => arm(90000), meta);\n        else t = await r.text();\n        clearTimeout(stallT);\n      } catch (e) {\n        clearTimeout(stallT);\n        if (opts.signal && opts.signal.aborted) throw new Error('CANCELLED');\n        // 쓰던 글이 있으면 버리지 않고 이어 쓴다\n        if (cur) {\n          full += full ? cur.replace(/^\\s*```[^\\n`]+\\n/, '') : cur;\n          if (deadline && deadline - Date.now() < 45000) throw Object.assign(new Error('DEADLINE'), { partial: full });\n          if (++parts <= 10) { attempt = -1; continue; }\n        }\n        if (stall.signal.aborted) { last = new Error('응답 없음 ' + m); break; } // 멈춘 모델은 재시도 없이 다음 모델로\n        last = e;\n        await sleep(2500 * (attempt + 1));\n        continue;\n      }\n      if (r.ok) {\n        out = String(out || '').replace(/<think>[\\s\\S]*?<\\/think>/g, '');\n        if (full) out = out.replace(/^\\s*```[^\\n`]+\\n/, '');\n        full += out;\n        if (out && meta.finish === 'length' && parts < 10) {\n          if (deadline && deadline - Date.now() < 45000) throw Object.assign(new Error('DEADLINE'), { partial: full });\n          parts++; attempt = -1; continue;\n        }\n        if (full.trim()) { if (info) info.model = m; return full.trim(); }\n        last = new Error('빈 응답 ' + m);\n        break; // 다음 모델로\n      }\n      if (r.status === 400 && !small) { small = true; attempt = -1; continue; }\n      if ([400, 403, 404, 410, 422].includes(r.status)) { last = new Error('HTTP ' + r.status + ' ' + m + ' ' + t.slice(0, 120)); break; }\n      if (r.status === 429 || r.status >= 500) {\n        last = new Error('HTTP ' + r.status + ' ' + t.slice(0, 150));\n        await sleep(4000 * (attempt + 1));\n        continue;\n      }\n      throw new Error('HTTP ' + r.status + ' ' + t.slice(0, 200)); // 401 등 키 문제\n    }\n  }\n  throw last || new Error('모든 모델 사용 불가');\n}\n\n// 팀 협업 도우미\nexport function parseFiles(text){\n  const lines=String(text||'').replace(/\\r/g,'').split('\\n'), files=[], out=[];\n  for(let i=0;i<lines.length;i++){\n    const m=lines[i].match(/^\\s*(`{3,})\\s*(.*?)\\s*$/);\n    if(!m){ out.push(lines[i]); continue; }\n    const close=new RegExp('^\\\\s*`{'+m[1].length+',}\\\\s*$'), body=[];\n    let j=i+1; while(j<lines.length&&!close.test(lines[j])) body.push(lines[j++]);\n    const info=m[2], content=body.join('\\n');\n    const f=info.match(/^file:\\s*(.+)$/i)||info.match(/([\\w가-힣.\\/-]+\\.(?:html?|css|js|py|md|txt|json|csv|svg))$/i);\n    let name=f?f[1].trim():'';\n    if(!name&&/<!doctype html|<html[\\s>]/i.test(content.slice(0,500))) name='index.html';\n    if(name){ files.push({name,content,cut:j>=lines.length}); out.push('📎 파일 생성됨: '+name+(j>=lines.length?' (⚠️ 끝이 잘렸을 수 있어)':'')); }\n    else out.push(...lines.slice(i,j+1));\n    i=j;\n  }\n  let clean=out.join('\\n');\n  if(!files.some(f=>/\\.html?$/i.test(f.name))){\n    clean=clean.replace(/<!doctype html[\\s\\S]*<\\/html>/i,c=>{ files.push({name:'index.html',content:c}); return '📎 파일 생성됨: index.html'; });\n  }\n  return {clean,files};\n}\nexport function upsertFile(list,f){ const i=list.findIndex(x=>x.name===f.name); if(i<0) list.push(f); else list[i]=f; }\nexport function splitHandoff(text){\n  const p=String(text||'').split(/\\n\\s*#{1,4}\\s*인수인계[^\\n]*\\n/);\n  if(p.length<2) return {body:String(text||''),handoff:''};\n  const handoff=p.pop().trim(); return {body:p.join('\\n').trim(),handoff};\n}\nexport function teamInput(mission,pt,results,files,next){\n  let s='[미션]\\n'+mission+'\\n\\n[기획자가 너에게 맡긴 일]\\n'+(pt.prompt||pt.task||'역할대로');\n  if(pt.files&&pt.files.length) s+='\\n꼭 만들 파일: '+pt.files.join(', ');\n  const last=results[results.length-1];\n  if(last) s+='\\n\\n[📨 '+last.name+'이(가) 너에게 넘긴 것 - 반드시 이걸 토대로 작업해]\\n'+(last.handoff||last.out.slice(0,3000));\n  if(results.length) s+='\\n\\n[앞 팀원들 작업 결과]\\n'+results.map(r=>'## '+r.name+'\\n'+r.out.slice(0,6000)).join('\\n\\n');\n  if(files.length) s+='\\n\\n[현재 파일 - 고칠 땐 처음부터 끝까지 전체를 같은 파일명으로 다시 출력]\\n'+files.map(f=>'```file:'+f.name+'\\n'+f.content+'\\n```').join('\\n\\n');\n  s+='\\n\\n[규칙]\\n- 앞에서 이미 한 건 반복하지 말고 이어서 발전시켜.\\n- 파일이 필요하면 아래 형식으로, \"...\"나 \"생략\" 없이 전체를 출력해.\\n```file:index.html\\n파일 전체 내용\\n```';\n  s+='\\n- 답 맨 끝에 반드시 \"### 인수인계\" 제목을 쓰고, '+(next?next+'에게':'마지막 정리 담당에게')+' 넘길 핵심 정보와 다음에 할 일을 5줄 이내로 적어.';\n  return s;\n}\nexport function wantsHtml(m){ return /html|웹\\s*(페이지|사이트|앱|게임)|홈페이지|랜딩/i.test(m); }\nexport const HTML_ASK='미션에 필요한 HTML 파일이 아직 없어. 위 자료를 토대로 CSS와 JS까지 한 파일에 넣은 완성본을 만들어. 설명 없이 ```file:index.html 블록 하나만 출력해.';\nexport function finalInput(mission,results,files){\n  return '[미션]\\n'+mission+'\\n\\n[팀 결과]\\n'+results.map(r=>'## '+r.name+'\\n'+r.out.slice(0,6000)).join('\\n\\n')+(files.length?'\\n\\n[완성된 파일] '+files.map(f=>f.name).join(', ')+'\\n파일 코드는 다시 쓰지 말고, 무엇을 만들었고 어떻게 쓰는지만 짧게 정리해.':'\\n\\n위 결과를 하나의 최종 결과물로 정리해.');\n}\n", "api/start.js": "import { waitUntil } from '@vercel/functions';\nimport { randomUUID } from 'node:crypto';\nimport { cors, saveJob, trigger } from './_lib.js';\n\nexport const maxDuration = 60;\n\nexport default async function handler(req, res) {\n  if (cors(req, res)) return;\n  if (req.method !== 'POST') return res.status(405).json({ error: 'POST only' });\n  try {\n    const b = req.body || {};\n    const mission = String(b.mission || '').slice(0, 6000);\n    const agents = Array.isArray(b.agents) ? b.agents.slice(0, 12) : [];\n    if (!mission || !agents.length) return res.status(400).json({ error: 'mission/agents 필요' });\n    if (agents.some((a) => !a || !a.key)) return res.status(400).json({ error: 'API 키가 없는 에이전트가 있어' });\n\n    const id = randomUUID().replace(/-/g, '');\n    const token = randomUUID().replace(/-/g, '');\n    const job = {\n      id, token, mission,\n      models: Array.isArray(b.models) ? b.models.slice(0, 20).map(String) : [],\n      loop: !!b.loop, cycle: 0, fix: false, fails: 0,\n      results: b.prev ? [{ name: '이전 작업', out: String(b.prev).slice(0, 6000), handoff: String(b.prev).slice(0, 3000) }] : [],\n      files: Array.isArray(b.files) ? b.files.slice(0, 10).map((f) => ({ name: String(f.name), content: String(f.content) })) : [],\n      mode: b.mode === 'par' ? 'par' : 'seq',\n      agents: agents.map((a) => ({\n        name: String(a.name || '').slice(0, 40),\n        role: String(a.role || '').slice(0, 500),\n        model: String(a.model || ''),\n        color: String(a.color || '#a78bfa').slice(0, 20),\n        key: String(a.key),\n      })),\n      phase: 'plan', idx: 0, planTasks: [], total: 0, done: 0,\n      context: '미션: ' + mission, results: [], events: [],\n      status: 'running', created: Date.now(),\n    };\n    await saveJob(job);\n    waitUntil(trigger(req.headers.host, id, token));\n    return res.status(200).json({ id, follow: true });\n  } catch (e) {\n    return res.status(500).json({ error: e.message });\n  }\n}\n", "api/run.js": "import { waitUntil } from '@vercel/functions';\nimport { cors, redis, getJob, saveJob, scrub, llm, trigger, normModel, parseFiles, upsertFile, splitHandoff, teamInput, wantsHtml, HTML_ASK, finalInput } from './_lib.js';\n\nexport const maxDuration = 300;\n\nfunction parsePlan(text, names) {\n  try {\n    const m = String(text).match(/\\{[\\s\\S]*\\}/);\n    if (!m) return null;\n    const j = JSON.parse(m[0]);\n    if (!Array.isArray(j.tasks)) return null;\n    const tasks = j.tasks\n      .filter((t) => t && names.includes(t.agent))\n      .map((t) => ({\n        agent: t.agent, task: String(t.task || ''), how: String(t.how || t.method || ''),\n        need: String(t.need || ''), persona: String(t.persona || '').slice(0, 400), prompt: String(t.prompt || '').slice(0, 4000), files: Array.isArray(t.files) ? t.files : [],\n      }));\n    if (!tasks.length) return null;\n    return { tasks, skip: Array.isArray(j.skip) ? j.skip : [], reason: String(j.reason || '') };\n  } catch (e) { return null; }\n}\n\nfunction planText(plan) {\n  let t = '📌 기획자 지시\\n';\n  if (plan.reason) t += '판단: ' + plan.reason + '\\n\\n';\n  plan.tasks.forEach((x, i) => {\n    t += (i + 1) + '. ' + x.agent + ' → ' + (x.task || '(지시문 참고)') + '\\n';\n    if (x.persona) t += '   역할: ' + x.persona + '\\n';\n    if (x.prompt) t += '   프롬프트: ' + x.prompt.slice(0, 300) + (x.prompt.length > 300 ? '…' : '') + '\\n';\n    if (x.need) t += '   필요한 것: ' + x.need + '\\n';\n    if (x.files && x.files.length) t += '   📁 만들 파일: ' + x.files.join(', ') + '\\n';\n  });\n  if (plan.skip.length) t += '\\n⏭️ 안 부름: ' + plan.skip.join(', ') + ' (필요 없어서 제외)';\n  return t;\n}\n\nconst MAX_CYCLE = 50;\nfunction cycleTask(n, fix) {\n  return fix\n    ? { prompt: '사이클 ' + n + ' 수정: 검토자가 넘긴 버그를 전부 고쳐. 멀쩡한 기능은 지우지 마. 파일이 있으면 고친 파일 전체를 같은 이름으로 출력하고, 뭘 고쳤는지 짧게 적어.' }\n    : { prompt: '사이클 ' + n + ' 검토: 현재 파일과 결과에서 실제 버그와 오류를 찾아 원인과 고칠 방법을 목록으로 적어. 이미 고친 건 반복하지 마. 버그가 없으면 가장 필요한 개선 1~3개를 골라. 코드 파일 전체는 출력하지 마.' };\n}\n\nconst sys = (a, persona) => ({ role: 'system', content: '너는 ' + a.name + '야. 역할: ' + (persona || a.role || '팀원') });\n\n// 한 번에 한 단계만 한다. 상태는 job에 쌓이고 호출 뒤에 저장된다.\nasync function step(job, ctx) {\n  const deadline = ctx.deadline;\n  const agents = job.agents;\n  const planner = agents.find((a) => a.name === '기획자') || agents[0];\n  const sum = agents.find((a) => a.name === '요약가') || agents[agents.length - 1];\n  const members = agents.filter((a) => a.name !== '기획자' && a.name !== '요약가');\n  const ev = (o) => job.events.push(Object.assign({ at: Date.now() }, o));\n  // 실시간 중계: 답이 써지는 동안 live 에 글을 올리고, 끝나면 지운다\n  const callLive = async (a, messages, info, mask) => {\n    ctx.liveSet(a.name, a.color, { text: '', n: 0, think: false, mask: !!mask, start: true });\n    try {\n      const out = await llm(a.model, a.key, messages, deadline, info, {\n        signal: ctx.signal, models: job.models, resume: (job.partial || {})[a.name],\n        onTry: (m) => ctx.liveSet(a.name, a.color, { model: m.split('/').pop(), text: '', n: 0, think: false, start: true }),\n        onDelta: (d) => ctx.liveSet(a.name, a.color, { text: mask ? '' : d.text.slice(-3000), n: d.text.length, think: d.think && !d.text, tc: d.thinkChars, start: false }),\n      });\n      if (job.partial) delete job.partial[a.name];\n      return out;\n    } catch (e) {\n      // 시간 제한에 걸리면 쓴 데까지 저장해 두고 다음 실행에서 이어 쓴다\n      if (e.partial) (job.partial = job.partial || {})[a.name] = e.partial;\n      throw e;\n    } finally { await ctx.liveDel(a.name); }\n  };\n\n  if (job.phase === 'plan') {\n    const prompt =\n      '너는 팀장(기획자)이야. 사용자는 미션만 줬고, 팀원에게 줄 프롬프트는 네가 직접 써야 해. 팀원 중 꼭 필요한 사람만 골라서 각자에게 줄 프롬프트를 작성해. 필요 없는 사람은 절대 부르지 마.\\n' +\n      '팀원 목록(이름과 참고용 기본 역할. 기본 역할은 힌트일 뿐이고 이번 미션에 맞게 네가 다시 정해도 돼): ' + members.map((a) => a.name + (a.role ? '(' + a.role + ')' : '')).join(', ') + '\\n' +\n      '미션: ' + job.mission + '\\n' +\n      (job.mode === 'par'\n        ? '진행 방식: 팀원들이 동시에 각자 따로 일해서 서로의 결과를 못 봐. 그러니까 각 프롬프트는 그 자체로 완결돼야 하고(필요한 배경·범위·형식을 전부 적어), 서로 일이 겹치거나 앞 사람 결과에 의존하지 않게 나눠.\\n'\n        : '진행 방식: 팀원이 배정 순서대로 일하고 앞 사람 결과를 볼 수 있어. 의존 관계가 있으면 순서를 그렇게 배치해.\\n') +\n      '각 팀원의 \"prompt\"에는 그 팀원에게 바로 줄 지시문을 써: 무엇을 할지, 어떻게 할지(조사면 어디서 뭘 찾을지, 작성이면 구조, 코드면 파일 구성), 결과물 형식과 분량, 지켜야 할 조건. 구체적이고 실행 가능하게.\\n' +\n      '파일(HTML, 코드 등)을 만드는 미션이면 개발자를 반드시 넣고 files에 파일명을 적어. 앞사람 결과가 다음 사람의 재료가 되게 순서를 정해.\\n' +\n      '반드시 아래 JSON만 출력해. 설명 문장, 마크다운, 코드블록 금지. JSON만.\\n' +\n      '{\"reason\":\"왜 이 사람들만 골랐는지 한 줄\",\"tasks\":[{\"agent\":\"팀원 이름(정확히)\",\"persona\":\"이번 미션에서 이 팀원이 맡을 역할 한두 문장(시스템 프롬프트로 쓰임)\",\"task\":\"한 줄 요약\",\"prompt\":\"이 팀원에게 줄 상세 지시문\",\"need\":\"앞 사람 결과 중 받아야 할 것. 없으면 빈 문자열\",\"files\":[\"만들 파일명. 없으면 빈 배열\"]}],\"skip\":[\"안 부를 팀원 이름\"]}';\n    let plan = null;\n    try {\n      const raw = await callLive(planner, [sys(planner), { role: 'user', content: prompt }], null, true);\n      plan = parsePlan(raw, members.map((a) => a.name));\n      if (!plan) ev({ type: 'agent', name: planner.name, color: planner.color, text: '기획자 배정 파싱 실패 → 전원 기본 순서로 진행' });\n    } catch (e) {\n      if (e.message === 'DEADLINE' || e.message === 'CANCELLED') throw e;\n      ev({ type: 'agent', name: planner.name, color: planner.color, text: '기획자 배정 실패: ' + e.message + ' → 전원 기본 순서로 진행' });\n    }\n    const tasks = plan ? plan.tasks : members.map((a) => ({ agent: a.name, task: a.role, how: '역할대로', need: '', files: [] }));\n    if (plan) ev({ type: 'plan', name: planner.name, color: planner.color, text: planText(plan), active: tasks.map((t) => t.agent) });\n    job.planTasks = tasks; job.total = tasks.length + 1; job.phase = 'tasks'; job.idx = 0; job.done = 0;\n    return;\n  }\n\n    // 한 팀원의 일 하나를 실행 (job은 건드리지 않음)\n    const runTask = async (pt, results, files, next) => {\n      const a = agents.find((x) => x.name === pt.agent);\n      if (!a) return null;\n      try {\n        const info = {};\n        const raw = await callLive(a, [sys(a, pt.persona), { role: 'user', content: teamInput(job.mission, pt, results, files, next) }], info);\n        const sp = splitHandoff(raw);\n        const pf = parseFiles(sp.body);\n        const note = info.model && info.model !== normModel(a.model) ? '(⚠️ ' + a.model + ' 대신 ' + info.model + ' 가 답함)\\n' : '';\n        return { a, pf, out: pf.clean, handoff: sp.handoff, text: note + pf.clean };\n      } catch (e) {\n        if (e.message === 'DEADLINE' || e.message === 'CANCELLED') throw e;\n        return { a, pf: { files: [] }, out: '실패: ' + e.message, handoff: '', text: '❌ ' + e.message };\n      }\n    };\n    const record = (o, next) => {\n      ev({ type: 'agent', name: o.a.name, color: o.a.color, text: o.text, files: o.pf.files });\n      if (next && o.handoff) ev({ type: 'handoff', name: o.a.name, color: o.a.color, to: next, text: o.handoff });\n      o.pf.files.forEach((f) => { if (!f.cut || !job.files.some((x) => x.name === f.name)) upsertFile(job.files, f); });\n      job.results.push({ name: o.a.name, out: o.out, handoff: o.handoff });\n    };\n\n  if (job.phase === 'tasks') {\n    if (job.idx >= job.planTasks.length) { job.phase = job.loop ? 'cycle' : 'final'; return; }\n\n    if (job.mode === 'par') {\n      const rest = job.planTasks.filter((t) => !t.done);\n      const settled = await Promise.allSettled(rest.map(async (pt) => {\n        const o = await runTask(pt, [], [], null);\n        if (o) record(o, null);\n        pt.done = true; job.done = job.planTasks.filter((t) => t.done).length;\n        await saveJob(job);\n      }));\n      const failed = settled.find((x) => x.status === 'rejected');\n      if (failed) throw failed.reason;\n      job.idx = job.planTasks.length;\n      return;\n    }\n\n    // 릴레이: 앞 사람이 넘긴 정보와 파일을 받아서 작업\n    const pt = job.planTasks[job.idx];\n    const nx = job.planTasks[job.idx + 1];\n    const next = nx ? nx.agent : null;\n    const o = await runTask(pt, job.results, job.files, next);\n    if (o) record(o, next || sum.name);\n    pt.done = true;\n    job.idx++; job.done = job.idx;\n    return;\n  }\n\n  if (job.phase === 'cycle') {\n    // 정지는 사이클 사이(검토 시작 전)에서만 확인해서 돌던 사이클은 끝까지 돈다\n    if (!job.fix) {\n      const stop = await redis(['EXISTS', 'stop:' + job.id]);\n      if (stop || job.cycle >= MAX_CYCLE || job.fails >= 3) {\n        ev({ type: 'agent', name: '서버', color: '#38bdf8', text: stop ? '⏸ 사이클 정지 → 최종 결산' : job.fails >= 3 ? '⚠️ 3번 연속 실패해서 결산으로 넘어가' : '⚠️ ' + MAX_CYCLE + '사이클 도달 → 최종 결산' });\n        job.phase = 'final'; return;\n      }\n      job.cycle++;\n    }\n    const reviewer = agents.find((a) => a.name === '검토자') || members[0] || sum;\n    const fixer = agents.find((a) => a.name === '개발자') || members[0] || sum;\n    const a = job.fix ? fixer : reviewer, other = job.fix ? reviewer : fixer;\n    const o = await runTask(Object.assign({ agent: a.name }, cycleTask(job.cycle, job.fix)), job.results.slice(-4), job.files, other.name);\n    o.text = '🔁 사이클 ' + job.cycle + (job.fix ? ' · 수정' : ' · 버그 찾기') + '\\n' + o.text;\n    record(o, other.name);\n    job.results = job.results.slice(-6);\n    job.fails = o.out.startsWith('실패:') ? job.fails + 1 : 0;\n    job.fix = !job.fix;\n    // 오래된 기록은 줄여서 저장 용량이 계속 늘지 않게\n    job.events.slice(0, -12).forEach((e, i) => {\n      if (e.text && e.text.length > 600) e.text = e.text.slice(0, 600) + '…';\n      if (e.files) e.files = e.files.filter((f) => !job.events.slice(i + 1).some((x) => (x.files || []).some((g) => g.name === f.name)));\n    });\n    return;\n  }\n\n  if (job.phase === 'final') {\n    if (wantsHtml(job.mission) && !job.files.some((f) => /\\.html?$/i.test(f.name))) {\n      const dev = agents.find((a) => a.name === '개발자') || sum;\n      try {\n        const raw = await callLive(dev, [sys(dev), { role: 'user', content: finalInput(job.mission, job.results, []) + '\\n\\n' + HTML_ASK }]);\n        const pf = parseFiles(raw);\n        pf.files.forEach((f) => upsertFile(job.files, f));\n        ev({ type: 'agent', name: dev.name, color: dev.color, text: pf.clean, files: pf.files });\n      } catch (e) {\n        if (e.message === 'DEADLINE' || e.message === 'CANCELLED') throw e;\n        ev({ type: 'error', name: dev.name, color: dev.color, text: '❌ HTML 생성 실패: ' + e.message });\n      }\n    }\n    try {\n      const out = await callLive(sum, [sys(sum), { role: 'user', content: finalInput(job.mission, job.results, job.files) }]);\n      ev({ type: 'final', name: sum.name, color: sum.color, text: out });\n    } catch (e) {\n      if (e.message === 'DEADLINE' || e.message === 'CANCELLED') throw e;\n      ev({ type: 'error', name: sum.name, color: sum.color, text: '❌ 최종 정리 실패: ' + e.message });\n    }\n    job.done = job.total; job.phase = 'done'; job.status = 'done'; scrub(job);\n    return;\n  }\n  job.status = 'done'; scrub(job);\n}\n\n// 글이 늘고 있으면 몇 번이든 계속, 5번 연속 진전이 없을 때만 포기\nfunction keepGoing(job) {\n  const size = Object.values(job.partial || {}).join('').length;\n  job.late = size > (job.size || 0) ? 0 : (job.late || 0) + 1;\n  job.size = size;\n  return job.late < 5;\n}\n\nasync function work(host, id, token) {\n  const t0 = Date.now();\n  const deadline = t0 + 270000;\n  const ac = new AbortController();\n  const live = {};\n  let lastFlush = 0, flushing = false, dirty = false;\n  const flush = async (force) => {\n    if (flushing) { dirty = true; return; }\n    if (!force && Date.now() - lastFlush < 900) { dirty = true; return; }\n    flushing = true; dirty = false; lastFlush = Date.now();\n    try {\n      const arr = Object.values(live);\n      if (arr.length) await redis(['SET', 'live:' + id, JSON.stringify(arr), 'EX', '900']);\n      else await redis(['DEL', 'live:' + id]);\n    } catch (e) {}\n    flushing = false;\n  };\n  const ctx = {\n    deadline, signal: ac.signal,\n    liveSet: (name, color, o) => { live[name] = Object.assign(live[name] || { name, color }, o); flush(false); },\n    liveDel: async (name) => { delete live[name]; await flush(true); },\n  };\n  // 중단 감시 + 밀린 실시간 글 내보내기\n  const timer = setInterval(async () => {\n    try { if (await redis(['EXISTS', 'cancel:' + id])) ac.abort(); } catch (e) {}\n    if (dirty) flush(false);\n  }, 1200);\n\n  let job = null;\n  try {\n    job = await getJob(id);\n    if (job && job.status === 'running') {\n      while (job.status === 'running' && Date.now() - t0 < 150000) {\n        if (await redis(['EXISTS', 'cancel:' + id])) throw new Error('CANCELLED');\n        await step(job, ctx);\n        job.late = 0; job.size = 0;\n        await saveJob(job);\n      }\n    }\n  } catch (e) {\n    if (job && e.message === 'CANCELLED') {\n      job.status = 'cancelled';\n      job.events.push({ at: Date.now(), type: 'error', name: '서버', color: '#f87171', text: '⏹ 사용자가 중단했어' });\n      scrub(job);\n      try { await saveJob(job); } catch (e2) {}\n    } else if (job && e.message === 'DEADLINE' && keepGoing(job)) {\n      try { await saveJob(job); } catch (e2) {}\n    } else if (job) {\n      job.status = 'error'; job.error = e.message === 'DEADLINE' ? '모델이 계속 답을 안 줘. 다른 모델로 바꿔줘' : e.message;\n      job.events.push({ at: Date.now(), type: 'error', name: '서버', color: '#f87171', text: '❌ ' + job.error });\n      scrub(job);\n      try { await saveJob(job); } catch (e2) {}\n    }\n  }\n  clearInterval(timer);\n  Object.keys(live).forEach((k) => delete live[k]);\n  await flush(true);\n  try { await redis(['DEL', 'lock:' + id]); } catch (e) {}\n  if (job && job.status === 'running') {\n    try { await trigger(host, id, token); } catch (e) {}\n  }\n}\n\nexport default async function handler(req, res) {\n  if (cors(req, res)) return;\n  try {\n    const id = String(req.query.id || '');\n    const job = await getJob(id);\n    if (!job || req.headers['x-token'] !== job.token) return res.status(403).json({ error: 'forbidden' });\n    if (job.status !== 'running') return res.status(200).json({ ok: true, status: job.status });\n    const got = await redis(['SET', 'lock:' + id, '1', 'NX', 'EX', '295']);\n    if (got !== 'OK') return res.status(200).json({ ok: true, locked: true });\n    waitUntil(work(req.headers.host, id, job.token));\n    return res.status(202).json({ ok: true });\n  } catch (e) {\n    return res.status(500).json({ error: e.message });\n  }\n}\n", "api/job.js": "import { waitUntil } from '@vercel/functions';\nimport { cors, redis, getJob, saveJob, scrub, trigger } from './_lib.js';\n\nexport default async function handler(req, res) {\n  if (cors(req, res)) return;\n  try {\n    const id = String(req.query.id || '');\n\n    // 서버 모드 준비 상태 확인\n    if (id === 'health') {\n      try { await redis(['PING']); return res.status(200).json({ ok: true, redis: true, ver: 6 }); }\n      catch (e) { return res.status(200).json({ ok: true, redis: false, ver: 6, error: e.message }); }\n    }\n\n    if (!/^[a-f0-9]{32}$/.test(id)) return res.status(404).json({ error: 'not found' });\n    const [jv, lv] = await redis(['MGET', 'job:' + id, 'live:' + id]);\n    const job = jv ? JSON.parse(jv) : null;\n    if (!job) return res.status(404).json({ error: 'not found' });\n    let live = [];\n    if (job.status === 'running' && lv) { try { live = JSON.parse(lv); } catch (e) {} }\n\n    // 중단\n    if (req.method === 'POST' && req.query.stop) {\n      await redis(['SET', 'stop:' + id, '1', 'EX', '86400']);\n      return res.status(200).json({ ok: true });\n    }\n\n    if (req.method === 'POST') {\n      if (job.status === 'running') {\n        await redis(['SET', 'cancel:' + id, '1', 'EX', '3600']);\n        const locked = await redis(['EXISTS', 'lock:' + id]);\n        if (!locked) {\n          job.status = 'cancelled';\n          job.events.push({ at: Date.now(), type: 'error', name: '서버', color: '#f87171', text: '⏹ 사용자가 중단했어' });\n          scrub(job);\n          await saveJob(job);\n        }\n      }\n      return res.status(200).json({ ok: true });\n    }\n\n    // 워치독: 서버 작업이 죽었으면 폴링할 때 다시 깨운다\n    if (job.status === 'running' && Date.now() - (job.updated || job.created) > 330000) {\n      waitUntil(trigger(req.headers.host, id, job.token));\n    }\n\n    // 연속 작업의 자기 호출이 끊기면 화면에서 확인할 때 바로 다시 깨운다\n    else if (job.status === 'running' && job.loop && Date.now() - job.updated > 20000 && !(await redis(['EXISTS', 'lock:' + id]))) {\n      waitUntil(trigger(req.headers.host, id, job.token));\n    }\n\n    const from = Math.max(0, parseInt(req.query.from || '0', 10) || 0);\n    return res.status(200).json({\n      status: job.status, phase: job.phase, loop: !!job.loop, cycle: job.cycle || 0, stopping: job.loop ? !!(await redis(['EXISTS', 'stop:' + id])) : false, done: job.done || 0, total: job.total || 0,\n      error: job.error || '', count: job.events.length, events: job.events.slice(from), live,\n    });\n  } catch (e) {\n    return res.status(500).json({ error: e.message });\n  }\n}\n", "package.json": "{\n  \"name\": \"nvidia-studio-server\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"dependencies\": {\n    \"@vercel/functions\": \"^2.0.0\"\n  }\n}\n", "api/image.js": "// 그림 생성 중계 (NVIDIA 이미지 서버는 브라우저에서 직접 못 불러서 필요)\nexport const config = { maxDuration: 120 };\n\nconst ALLOWED = ['black-forest-labs/flux-3-image-klein', 'black-forest-labs/flux.1-schnell', 'black-forest-labs/flux.2-klein-4b'];\n\nexport default async function handler(req, res) {\n  res.setHeader('Access-Control-Allow-Origin', '*');\n  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');\n  res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');\n  if (req.method === 'OPTIONS') return res.status(204).end();\n  if (req.method !== 'POST') return res.status(405).json({ error: 'POST only' });\n  try {\n    const b = typeof req.body === 'string' ? JSON.parse(req.body) : req.body || {};\n    if (!ALLOWED.includes(b.model)) return res.status(400).json({ error: '지원하지 않는 모델' });\n    const r = await fetch('https://ai.api.nvidia.com/v1/genai/' + b.model, {\n      method: 'POST',\n      headers: { 'Content-Type': 'application/json', Accept: 'application/json', Authorization: req.headers.authorization || '' },\n      body: JSON.stringify(b.payload || {}),\n    });\n    const text = await r.text();\n    res.setHeader('Content-Type', r.headers.get('content-type') || 'application/json');\n    return res.status(r.status).send(text);\n  } catch (e) {\n    return res.status(502).json({ error: e.message });\n  }\n}\n", "api/sync.js": "// 로그인 + 기기 간 동기화. 서버에는 암호화된 데이터만 저장된다\nimport { createHash } from 'node:crypto';\nimport { redis } from './_lib.js';\n\nconst sha = (s) => createHash('sha256').update(s).digest('hex');\n\nexport default async function handler(req, res) {\n  res.setHeader('Access-Control-Allow-Origin', '*');\n  res.setHeader('Access-Control-Allow-Headers', 'Content-Type');\n  res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');\n  res.setHeader('Cache-Control', 'no-store');\n  if (req.method === 'OPTIONS') return res.status(204).end();\n  if (req.method !== 'POST') return res.status(405).json({ error: 'POST only' });\n  const fail = (code, error) => res.status(code).json({ error });\n  try {\n    const b = typeof req.body === 'string' ? JSON.parse(req.body) : req.body || {};\n    const id = String(b.id || '').trim().toLowerCase();\n    if (!/^[a-z0-9_.-]{3,32}$/.test(id) || !/^[0-9a-f]{64}$/.test(b.auth || '')) return fail(400, '아이디는 영문·숫자 3~32자야');\n    const key = 'user:' + id;\n\n    if (Number(await redis(['GET', 'fail:' + id])) >= 10) return fail(429, '비번을 너무 많이 틀렸어. 15분 뒤에 해줘');\n\n    if (b.action === 'register') {\n      // 기본은 계정 1개만 (남이 내 서버에 가입하지 못하게). 더 만들려면 환경변수 ALLOW_SIGNUP=1\n      if (!process.env.ALLOW_SIGNUP) {\n        await redis(['SET', 'owner', id, 'NX']);\n        if ((await redis(['GET', 'owner'])) !== id) return fail(403, '이미 주인 계정이 있어. 그 아이디로 로그인해');\n      }\n      const ok = await redis(['SET', key, JSON.stringify({ hash: sha(b.auth), rev: 0, data: '' }), 'NX']);\n      return ok ? res.status(200).json({ rev: 0, data: '' }) : fail(409, '이미 있는 아이디야. 로그인해');\n    }\n\n    const user = JSON.parse((await redis(['GET', key])) || 'null');\n    if (!user || user.hash !== sha(b.auth)) {\n      await redis(['INCR', 'fail:' + id]);\n      await redis(['EXPIRE', 'fail:' + id, '900']);\n      return fail(401, '아이디나 비번이 틀렸어');\n    }\n\n    if (b.action === 'load') {\n      if (b.rev === user.rev) return res.status(200).json({ rev: user.rev, same: true });\n      return res.status(200).json({ rev: user.rev, data: user.data });\n    }\n    if (b.action === 'save') {\n      if (b.rev !== user.rev) return res.status(409).json({ rev: user.rev, data: user.data });\n      const next = { hash: user.hash, rev: user.rev + 1, data: String(b.data || '') };\n      await redis(['SET', key, JSON.stringify(next)]);\n      return res.status(200).json({ rev: next.rev });\n    }\n    return fail(400, '알 수 없는 요청');\n  } catch (e) {\n    return fail(500, e.message);\n  }\n}\n"};
+const SERVER_FILES={"api/_lib.js":"export const MODELS = [\"nvidia/nemotron-3-ultra-550b-a55b\", \"nvidia/nemotron-3.5-lightning-30b-a3b\", \"z-ai/glm-5.3-flash\", \"moonshotai/kimi-k3.1-pro\", \"minimaxai/minimax-m3.1-flash\", \"mistralai/mistral-large-4-1t-a52b\", \"stepfun-ai/step-5-preview\", \"poolside/laguna-xs-2.1\", \"nvidia/nemotron-3.5-super-vl-120b-a12b\"];\n// 예전 이름으로 저장된 모델 ID를 정식 ID로 바꿔준다\nconst ALIAS = { 'nvidia/nemotron-3.5-lightning-30b': 'nvidia/nemotron-3.5-lightning-30b-a3b' };\nexport const normModel = (m) => ALIAS[m] || m;\nconst RURL = process.env.UPSTASH_REDIS_REST_URL || process.env.KV_REST_API_URL;\nconst RTOK = process.env.UPSTASH_REDIS_REST_TOKEN || process.env.KV_REST_API_TOKEN;\n\nexport const sleep = (ms) => new Promise((r) => setTimeout(r, ms));\n\nexport function cors(req, res) {\n  res.setHeader('Access-Control-Allow-Origin', '*');\n  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');\n  res.setHeader('Access-Control-Allow-Headers', 'Content-Type');\n  if (req.method === 'OPTIONS') { res.status(200).end(); return true; }\n  return false;\n}\n\nexport async function redis(cmd) {\n  if (!RURL || !RTOK) throw new Error('Redis 환경변수 없음 (Vercel Storage에서 Upstash Redis 연결 필요)');\n  const r = await fetch(RURL, {\n    method: 'POST',\n    headers: { Authorization: 'Bearer ' + RTOK, 'Content-Type': 'application/json' },\n    body: JSON.stringify(cmd),\n  });\n  const j = await r.json();\n  if (j.error) throw new Error('Redis: ' + j.error);\n  return j.result;\n}\n\nexport async function getJob(id) {\n  if (!/^[a-f0-9]{32}$/.test(id)) return null;\n  const v = await redis(['GET', 'job:' + id]);\n  return v ? JSON.parse(v) : null;\n}\n\nexport async function saveJob(job) {\n  job.updated = Date.now();\n  await redis(['SET', 'job:' + job.id, JSON.stringify(job), 'EX', 86400]);\n}\n\n// 끝난 작업에서 API 키를 지운다\nexport function scrub(job) {\n  (job.agents || []).forEach((a) => { a.key = ''; });\n  Object.values(job.custom || {}).forEach((c) => { c.token = ''; });\n}\n\n// 다음 실행을 깨운다 (run.js는 바로 202를 돌려주고 실제 일은 백그라운드에서 한다)\nexport async function trigger(host, id, token) {\n  await fetch('https://' + host + '/api/run?id=' + id, {\n    method: 'POST',\n    headers: { 'x-token': token },\n  });\n}\n\n// SSE 스트림을 읽어서 content 를 모은다. onDelta({text, think, thinkChars}) 로 실시간 알림\nasync function readStream(r, onDelta, onChunk, meta) {\n  const reader = r.body.getReader();\n  const dec = new TextDecoder();\n  let buf = '', content = '', thinkChars = 0;\n  for (;;) {\n    const { done, value } = await reader.read();\n    if (done) break;\n    if (onChunk) onChunk();\n    buf += dec.decode(value, { stream: true });\n    let i;\n    while ((i = buf.indexOf('\\n')) >= 0) {\n      const line = buf.slice(0, i).trim();\n      buf = buf.slice(i + 1);\n      if (!line.startsWith('data:')) continue;\n      const d = line.slice(5).trim();\n      if (d === '[DONE]') continue;\n      let j; try { j = JSON.parse(d); } catch (e) { continue; }\n      if (meta && j.choices && j.choices[0] && j.choices[0].finish_reason) meta.finish = j.choices[0].finish_reason;\n      const dl = j.choices && j.choices[0] && j.choices[0].delta;\n      if (!dl) continue;\n      if (dl.content) { content += dl.content; if (onDelta) onDelta({ text: content, think: false, thinkChars }); }\n      else { const rc = dl.reasoning_content || dl.reasoning; if (rc) { thinkChars += rc.length; if (onDelta) onDelta({ text: content, think: true, thinkChars }); } }\n    }\n  }\n  return content;\n}\n\n// NVIDIA 호출(스트리밍): 404/410/400/403/422/빈 응답은 다음 모델로, 429/5xx/네트워크 오류는 재시도\n// info.model 에 실제로 답한 모델, opts.onDelta 로 실시간 글, opts.signal 로 중단('CANCELLED')\nexport async function llm(model, key, messages, deadline, info, opts) {\n  opts = opts || {};\n  const list = opts.models && opts.models.length ? opts.models : MODELS;\n  const cmap = opts.custom || {}; // HF/커스텀 모델: { 'hf:이름': {url, model, token} }\n  const isC = (x) => Object.prototype.hasOwnProperty.call(cmap, x);\n  const first = list.includes(normModel(model)) || isC(model) ? normModel(model) : list[0];\n  const order = [first].concat(list.filter((m) => m !== first));\n  let last = null;\n  for (const m of order) {\n    let full = opts.resume || '', parts = 0, small = false;\n    const cfg = isC(m) ? cmap[m] : null;\n    if (m.startsWith('hf:') && !cfg) { last = new Error('커스텀 모델 설정 없음 ' + m); continue; }\n    const thinker = !cfg && m.startsWith('z-ai/'); // GLM은 추론 모델: 생각하다 토큰이 바닥나 빈 답이 오는 걸 막는다\n    const lightning = !cfg && m.indexOf('nemotron-3.5-lightning') >= 0; // 라이트닝은 생각 모드를 꺼야 빠르다\n    for (let attempt = 0; attempt < 2; attempt++) {\n      if (opts.signal && opts.signal.aborted) throw new Error('CANCELLED');\n      const left = deadline ? deadline - Date.now() : 100000;\n      if (left < 8000) throw Object.assign(new Error('DEADLINE'), { partial: full });\n      const msgs = full ? messages.concat({ role: 'assistant', content: full }, { role: 'user', content: '글이 중간에 잘렸어. 설명이나 코드블록 시작 표시 없이, 끊긴 글자 바로 다음부터 이어서 써.' }) : messages;\n      const body = { model: cfg ? cfg.model : m, messages: msgs, max_tokens: small ? 4096 : (cfg ? 8000 : 16000), temperature: 0.6, stream: true };\n      if (thinker) body.reasoning_effort = 'low';\n      if (lightning) body.chat_template_kwargs = { enable_thinking: false };\n      if (opts.onTry) opts.onTry(m, attempt);\n      const tsig = AbortSignal.timeout(left);\n      // 정체 감지: 첫 응답이 30초, 그 뒤 청크 사이가 25초 넘게 없으면 이 모델을 포기하고 다음 모델로\n      const stall = new AbortController();\n      let stallT = null;\n      const arm = (ms) => { clearTimeout(stallT); stallT = setTimeout(() => stall.abort(), ms); };\n      const sigs = [tsig, stall.signal]; if (opts.signal) sigs.push(opts.signal);\n      const sig = AbortSignal.any(sigs);\n      let r, t, out = null;\n      const meta = {};\n      arm(cfg ? 240000 : 120000);\n      let cur = '';\n      try {\n        r = await fetch(cfg ? String(cfg.url).replace(/\\/$/, '') + '/chat/completions' : 'https://integrate.api.nvidia.com/v1/chat/completions', {\n          method: 'POST',\n          headers: Object.assign({ 'Content-Type': 'application/json' }, (cfg ? cfg.token : key) ? { Authorization: 'Bearer ' + (cfg ? cfg.token : key) } : {}),\n          body: JSON.stringify(body),\n          signal: sig,\n        });\n        if (r.status === 202) { clearTimeout(stallT); last = new Error('대기열(202) ' + m); break; }\n        if (r.ok) out = await readStream(r, (d) => { cur = d.text; if (opts.onDelta) opts.onDelta(Object.assign({}, d, { text: full + d.text })); }, () => arm(90000), meta);\n        else t = await r.text();\n        clearTimeout(stallT);\n      } catch (e) {\n        clearTimeout(stallT);\n        if (opts.signal && opts.signal.aborted) throw new Error('CANCELLED');\n        // 쓰던 글이 있으면 버리지 않고 이어 쓴다\n        if (cur) {\n          full += full ? cur.replace(/^\\s*```[^\\n`]+\\n/, '') : cur;\n          if (deadline && deadline - Date.now() < 45000) throw Object.assign(new Error('DEADLINE'), { partial: full });\n          if (++parts <= 10) { attempt = -1; continue; }\n        }\n        if (stall.signal.aborted) { last = new Error('응답 없음 ' + m); break; } // 멈춘 모델은 재시도 없이 다음 모델로\n        last = e;\n        await sleep(2500 * (attempt + 1));\n        continue;\n      }\n      if (r.ok) {\n        out = String(out || '').replace(/<think>[\\s\\S]*?<\\/think>/g, '');\n        if (full) out = out.replace(/^\\s*```[^\\n`]+\\n/, '');\n        full += out;\n        if (out && meta.finish === 'length' && parts < 10) {\n          if (deadline && deadline - Date.now() < 45000) throw Object.assign(new Error('DEADLINE'), { partial: full });\n          parts++; attempt = -1; continue;\n        }\n        if (full.trim()) { if (info) info.model = m; return full.trim(); }\n        last = new Error('빈 응답 ' + m);\n        break; // 다음 모델로\n      }\n      if (r.status === 400 && !small) { small = true; attempt = -1; continue; }\n      if ([400, 403, 404, 410, 422].includes(r.status)) { last = new Error('HTTP ' + r.status + ' ' + m + ' ' + t.slice(0, 120)); break; }\n      if (r.status === 429 || r.status >= 500) {\n        last = new Error('HTTP ' + r.status + ' ' + t.slice(0, 150));\n        await sleep(4000 * (attempt + 1));\n        continue;\n      }\n      throw new Error('HTTP ' + r.status + ' ' + t.slice(0, 200)); // 401 등 키 문제\n    }\n  }\n  throw last || new Error('모든 모델 사용 불가');\n}\n\n// 팀 협업 도우미\nfunction applyEdits(src,body){\n  const pairs=[...body.matchAll(/^<{5,}[^\\n]*\\n([\\s\\S]*?)^={5,}[ \\t]*\\n([\\s\\S]*?)^>{5,}[^\\n]*$/gm)];\n  let out=src.replace(/\\r/g,''), ok=0, bad=0;\n  for(const m of pairs){\n    const find=m[1].replace(/\\n$/,''), put=m[2].replace(/\\n$/,'');\n    const parts=find.trim()?('\\n'+out+'\\n').split('\\n'+find+'\\n'):[];\n    if(parts.length===2){ out=(parts[0]+'\\n'+put+'\\n'+parts[1]).slice(1,-1); ok++; continue; }\n    /* 들여쓰기·줄끝 공백만 다른 경우 */\n    const L=out.split('\\n'), F=find.split('\\n').map(x=>x.trim()), hit=[];\n    for(let i=0;i+F.length<=L.length;i++) if(F.every((x,k)=>L[i+k].trim()===x)) hit.push(i);\n    if(find.trim()&&hit.length===1){ L.splice(hit[0],F.length,...put.split('\\n')); out=L.join('\\n'); ok++; } else bad++;\n  }\n  return {content:out,ok,bad:pairs.length?bad:1};\n}\nfunction upsertLocal(list,f){ const i=list.findIndex(x=>x.name===f.name); if(i<0) list.push(f); else list[i]=f; }\nexport function parseFiles(text,base){\n  const lines=String(text||'').replace(/\\r/g,'').split('\\n'), files=[], out=[];\n  for(let i=0;i<lines.length;i++){\n    const m=lines[i].match(/^\\s*(`{3,})\\s*(.*?)\\s*$/);\n    if(!m){ out.push(lines[i]); continue; }\n    const close=new RegExp('^\\\\s*`{'+m[1].length+',}\\\\s*$'), body=[];\n    let j=i+1; while(j<lines.length&&!close.test(lines[j])) body.push(lines[j++]);\n    const info=m[2], content=body.join('\\n');\n    const ed=info.match(/^edit:\\s*(.+)$/i);\n    if(ed){\n      const name=ed[1].trim(), prev=files.find(f=>f.name===name)||(base||[]).find(f=>f.name===name);\n      const r=prev?applyEdits(prev.content,content):{ok:0,bad:1};\n      if(r.ok){ upsertLocal(files,{name,content:r.content}); out.push('✂️ '+name+' '+r.ok+'곳 수정'); }\n      if(r.bad) out.push('⚠️ '+name+' 수정 '+r.bad+'곳은 원본과 안 맞아 적용 못 했어. 다음엔 전체 파일을 출력해야 해.');\n      i=j; continue;\n    }\n    const f=info.match(/^file:\\s*(.+)$/i)||info.match(/([\\w가-힣.\\/-]+\\.(?:html?|css|js|py|md|txt|json|csv|svg))$/i);\n    let name=f?f[1].trim():'';\n    if(!name&&/<!doctype html|<html[\\s>]/i.test(content.slice(0,500))) name='index.html';\n    if(name){ files.push({name,content,cut:j>=lines.length}); out.push('📎 파일 생성됨: '+name+(j>=lines.length?' (⚠️ 끝이 잘렸을 수 있어)':'')); }\n    else out.push(...lines.slice(i,j+1));\n    i=j;\n  }\n  let clean=out.join('\\n');\n  if(!files.some(f=>/\\.html?$/i.test(f.name))){\n    clean=clean.replace(/<!doctype html[\\s\\S]*<\\/html>/i,c=>{ files.push({name:'index.html',content:c}); return '📎 파일 생성됨: index.html'; });\n  }\n  return {clean,files};\n}\nexport function upsertFile(list,f){ const i=list.findIndex(x=>x.name===f.name); if(i<0) list.push(f); else list[i]=f; }\nexport function splitHandoff(text){\n  const p=String(text||'').split(/\\n\\s*#{1,4}\\s*인수인계[^\\n]*\\n/);\n  if(p.length<2) return {body:String(text||''),handoff:''};\n  const handoff=p.pop().trim(); return {body:p.join('\\n').trim(),handoff};\n}\nexport function teamInput(mission,pt,results,files,next){\n  let s='[미션]\\n'+mission+'\\n\\n[기획자가 너에게 맡긴 일]\\n'+(pt.prompt||pt.task||'역할대로');\n  if(pt.files&&pt.files.length) s+='\\n꼭 만들 파일: '+pt.files.join(', ');\n  const last=results[results.length-1];\n  if(last) s+='\\n\\n[📨 '+last.name+'이(가) 너에게 넘긴 것 - 반드시 이걸 토대로 작업해]\\n'+(last.handoff||last.out.slice(0,3000));\n  if(results.length) s+='\\n\\n[앞 팀원들 작업 결과]\\n'+results.map(r=>'## '+r.name+'\\n'+r.out.slice(0,6000)).join('\\n\\n');\n  if(files.length) s+='\\n\\n[현재 파일 - 고칠 땐 전체를 다시 쓰지 말고 바뀌는 부분만 아래 [수정 형식]으로]\\n'+files.map(f=>'```file:'+f.name+'\\n'+f.content+'\\n```').join('\\n\\n');\n  s+='\\n\\n[규칙]\\n- 앞에서 이미 한 건 반복하지 말고 이어서 발전시켜.\\n- 파일이 필요하면 아래 형식으로, \"...\"나 \"생략\" 없이 전체를 출력해.\\n```file:index.html\\n파일 전체 내용\\n```';\n  if(files.length) s+='\\n- [수정 형식] SEARCH에는 원본에 딱 한 번 나오는 줄들을 글자 그대로 복사해. 여러 곳이면 블록 안에 반복해.\\n```edit:파일명\\n<<<<<<< SEARCH\\n원래 코드\\n=======\\n새 코드\\n>>>>>>> REPLACE\\n```';\n  s+='\\n- 답 맨 끝에 반드시 \"### 인수인계\" 제목을 쓰고, '+(next?next+'에게':'마지막 정리 담당에게')+' 넘길 핵심 정보와 다음에 할 일을 5줄 이내로 적어.';\n  return s;\n}\nexport function wantsHtml(m){ return /html|웹\\s*(페이지|사이트|앱|게임)|홈페이지|랜딩/i.test(m); }\nexport const HTML_ASK='미션에 필요한 HTML 파일이 아직 없어. 위 자료를 토대로 CSS와 JS까지 한 파일에 넣은 완성본을 만들어. 설명 없이 ```file:index.html 블록 하나만 출력해.';\nexport function finalInput(mission,results,files){\n  return '[미션]\\n'+mission+'\\n\\n[팀 결과]\\n'+results.map(r=>'## '+r.name+'\\n'+r.out.slice(0,6000)).join('\\n\\n')+(files.length?'\\n\\n[완성된 파일] '+files.map(f=>f.name).join(', ')+'\\n파일 코드는 다시 쓰지 말고, 무엇을 만들었고 어떻게 쓰는지만 짧게 정리해.':'\\n\\n위 결과를 하나의 최종 결과물로 정리해.');\n}\n","api/start.js":"import { waitUntil } from '@vercel/functions';\nimport { randomUUID } from 'node:crypto';\nimport { cors, saveJob, trigger } from './_lib.js';\n\nexport const maxDuration = 60;\n\nexport default async function handler(req, res) {\n  if (cors(req, res)) return;\n  if (req.method !== 'POST') return res.status(405).json({ error: 'POST only' });\n  try {\n    const b = req.body || {};\n    const mission = String(b.mission || '').slice(0, 6000);\n    const agents = Array.isArray(b.agents) ? b.agents.slice(0, 12) : [];\n    if (!mission || !agents.length) return res.status(400).json({ error: 'mission/agents 필요' });\n    if (agents.some((a) => !a || (!a.key && !String(a.model || '').startsWith('hf:')))) return res.status(400).json({ error: 'API 키가 없는 에이전트가 있어' });\n\n    const id = randomUUID().replace(/-/g, '');\n    const token = randomUUID().replace(/-/g, '');\n    const job = {\n      id, token, mission,\n      models: Array.isArray(b.models) ? b.models.slice(0, 20).map(String) : [],\n      custom: b.custom && typeof b.custom === 'object' ? Object.fromEntries(Object.entries(b.custom).slice(0, 20).map(([k, v]) => [String(k), { url: String(v.url || ''), model: String(v.model || ''), token: String(v.token || '') }])) : {},\n      loop: !!b.loop, cycle: 0, fix: false, fails: 0,\n      results: b.prev ? [{ name: '이전 작업', out: String(b.prev).slice(0, 6000), handoff: String(b.prev).slice(0, 3000) }] : [],\n      files: Array.isArray(b.files) ? b.files.slice(0, 10).map((f) => ({ name: String(f.name), content: String(f.content) })) : [],\n      mode: b.mode === 'par' ? 'par' : 'seq',\n      agents: agents.map((a) => ({\n        name: String(a.name || '').slice(0, 40),\n        role: String(a.role || '').slice(0, 500),\n        model: String(a.model || ''),\n        color: String(a.color || '#a78bfa').slice(0, 20),\n        key: String(a.key),\n      })),\n      phase: 'plan', idx: 0, planTasks: [], total: 0, done: 0,\n      context: '미션: ' + mission, results: [], events: [],\n      status: 'running', created: Date.now(),\n    };\n    await saveJob(job);\n    waitUntil(trigger(req.headers.host, id, token));\n    return res.status(200).json({ id, follow: true });\n  } catch (e) {\n    return res.status(500).json({ error: e.message });\n  }\n}\n","api/run.js":"import { waitUntil } from '@vercel/functions';\nimport { cors, redis, getJob, saveJob, scrub, llm, trigger, normModel, parseFiles, upsertFile, splitHandoff, teamInput, wantsHtml, HTML_ASK, finalInput } from './_lib.js';\n\nexport const maxDuration = 300;\n\nfunction parsePlan(text, names) {\n  try {\n    const m = String(text).match(/\\{[\\s\\S]*\\}/);\n    if (!m) return null;\n    const j = JSON.parse(m[0]);\n    if (!Array.isArray(j.tasks)) return null;\n    const tasks = j.tasks\n      .filter((t) => t && names.includes(t.agent))\n      .map((t) => ({\n        agent: t.agent, task: String(t.task || ''), how: String(t.how || t.method || ''),\n        need: String(t.need || ''), persona: String(t.persona || '').slice(0, 400), prompt: String(t.prompt || '').slice(0, 4000), files: Array.isArray(t.files) ? t.files : [],\n      }));\n    if (!tasks.length) return null;\n    return { tasks, skip: Array.isArray(j.skip) ? j.skip : [], reason: String(j.reason || '') };\n  } catch (e) { return null; }\n}\n\nfunction planText(plan) {\n  let t = '📌 기획자 지시\\n';\n  if (plan.reason) t += '판단: ' + plan.reason + '\\n\\n';\n  plan.tasks.forEach((x, i) => {\n    t += (i + 1) + '. ' + x.agent + ' → ' + (x.task || '(지시문 참고)') + '\\n';\n    if (x.persona) t += '   역할: ' + x.persona + '\\n';\n    if (x.prompt) t += '   프롬프트: ' + x.prompt.slice(0, 300) + (x.prompt.length > 300 ? '…' : '') + '\\n';\n    if (x.need) t += '   필요한 것: ' + x.need + '\\n';\n    if (x.files && x.files.length) t += '   📁 만들 파일: ' + x.files.join(', ') + '\\n';\n  });\n  if (plan.skip.length) t += '\\n⏭️ 안 부름: ' + plan.skip.join(', ') + ' (필요 없어서 제외)';\n  return t;\n}\n\nconst MAX_CYCLE = 50;\nfunction cycleTask(n, fix) {\n  return fix\n    ? { prompt: '사이클 ' + n + ' 수정: 검토자가 넘긴 버그를 전부 고쳐. 멀쩡한 기능은 지우지 마. 파일은 바뀌는 부분만 [수정 형식]으로 출력하고, 뭘 고쳤는지 짧게 적어.' }\n    : { prompt: '사이클 ' + n + ' 검토: 현재 파일과 결과에서 실제 버그와 오류를 찾아 원인과 고칠 방법을 목록으로 적어. 이미 고친 건 반복하지 마. 버그가 없으면 가장 필요한 개선 1~3개를 골라. 코드 파일 전체는 출력하지 마.' };\n}\n\nconst sys = (a, persona) => ({ role: 'system', content: '너는 ' + a.name + '야. 역할: ' + (persona || a.role || '팀원') });\n\n// 한 번에 한 단계만 한다. 상태는 job에 쌓이고 호출 뒤에 저장된다.\nasync function step(job, ctx) {\n  const deadline = ctx.deadline;\n  const agents = job.agents;\n  const planner = agents.find((a) => a.name === '기획자') || agents[0];\n  const sum = agents.find((a) => a.name === '요약가') || agents[agents.length - 1];\n  const members = agents.filter((a) => a.name !== '기획자' && a.name !== '요약가');\n  const ev = (o) => job.events.push(Object.assign({ at: Date.now() }, o));\n  // 실시간 중계: 답이 써지는 동안 live 에 글을 올리고, 끝나면 지운다\n  const callLive = async (a, messages, info, mask) => {\n    ctx.liveSet(a.name, a.color, { text: '', n: 0, think: false, mask: !!mask, start: true });\n    try {\n      const out = await llm(a.model, a.key, messages, deadline, info, {\n        signal: ctx.signal, models: job.models, custom: job.custom, resume: (job.partial || {})[a.name],\n        onTry: (m) => ctx.liveSet(a.name, a.color, { model: m.split('/').pop(), text: '', n: 0, think: false, start: true }),\n        onDelta: (d) => ctx.liveSet(a.name, a.color, { text: mask ? '' : d.text.slice(-3000), n: d.text.length, think: d.think && !d.text, tc: d.thinkChars, start: false }),\n      });\n      if (job.partial) delete job.partial[a.name];\n      return out;\n    } catch (e) {\n      // 시간 제한에 걸리면 쓴 데까지 저장해 두고 다음 실행에서 이어 쓴다\n      if (e.partial) (job.partial = job.partial || {})[a.name] = e.partial;\n      throw e;\n    } finally { await ctx.liveDel(a.name); }\n  };\n\n  if (job.phase === 'plan') {\n    const prompt =\n      '너는 팀장(기획자)이야. 사용자는 미션만 줬고, 팀원에게 줄 프롬프트는 네가 직접 써야 해. 팀원 중 꼭 필요한 사람만 골라서 각자에게 줄 프롬프트를 작성해. 필요 없는 사람은 절대 부르지 마.\\n' +\n      '팀원 목록(이름과 참고용 기본 역할. 기본 역할은 힌트일 뿐이고 이번 미션에 맞게 네가 다시 정해도 돼): ' + members.map((a) => a.name + (a.role ? '(' + a.role + ')' : '')).join(', ') + '\\n' +\n      '미션: ' + job.mission + '\\n' +\n      (job.mode === 'par'\n        ? '진행 방식: 팀원들이 동시에 각자 따로 일해서 서로의 결과를 못 봐. 그러니까 각 프롬프트는 그 자체로 완결돼야 하고(필요한 배경·범위·형식을 전부 적어), 서로 일이 겹치거나 앞 사람 결과에 의존하지 않게 나눠.\\n'\n        : '진행 방식: 팀원이 배정 순서대로 일하고 앞 사람 결과를 볼 수 있어. 의존 관계가 있으면 순서를 그렇게 배치해.\\n') +\n      '각 팀원의 \"prompt\"에는 그 팀원에게 바로 줄 지시문을 써: 무엇을 할지, 어떻게 할지(조사면 어디서 뭘 찾을지, 작성이면 구조, 코드면 파일 구성), 결과물 형식과 분량, 지켜야 할 조건. 구체적이고 실행 가능하게.\\n' +\n      '파일(HTML, 코드 등)을 만드는 미션이면 개발자를 반드시 넣고 files에 파일명을 적어. 앞사람 결과가 다음 사람의 재료가 되게 순서를 정해.\\n' +\n      '반드시 아래 JSON만 출력해. 설명 문장, 마크다운, 코드블록 금지. JSON만.\\n' +\n      '{\"reason\":\"왜 이 사람들만 골랐는지 한 줄\",\"tasks\":[{\"agent\":\"팀원 이름(정확히)\",\"persona\":\"이번 미션에서 이 팀원이 맡을 역할 한두 문장(시스템 프롬프트로 쓰임)\",\"task\":\"한 줄 요약\",\"prompt\":\"이 팀원에게 줄 상세 지시문\",\"need\":\"앞 사람 결과 중 받아야 할 것. 없으면 빈 문자열\",\"files\":[\"만들 파일명. 없으면 빈 배열\"]}],\"skip\":[\"안 부를 팀원 이름\"]}';\n    let plan = null;\n    try {\n      const raw = await callLive(planner, [sys(planner), { role: 'user', content: prompt }], null, true);\n      plan = parsePlan(raw, members.map((a) => a.name));\n      if (!plan) ev({ type: 'agent', name: planner.name, color: planner.color, text: '기획자 배정 파싱 실패 → 전원 기본 순서로 진행' });\n    } catch (e) {\n      if (e.message === 'DEADLINE' || e.message === 'CANCELLED') throw e;\n      ev({ type: 'agent', name: planner.name, color: planner.color, text: '기획자 배정 실패: ' + e.message + ' → 전원 기본 순서로 진행' });\n    }\n    const tasks = plan ? plan.tasks : members.map((a) => ({ agent: a.name, task: a.role, how: '역할대로', need: '', files: [] }));\n    if (plan) ev({ type: 'plan', name: planner.name, color: planner.color, text: planText(plan), active: tasks.map((t) => t.agent) });\n    job.planTasks = tasks; job.total = tasks.length + 1; job.phase = 'tasks'; job.idx = 0; job.done = 0;\n    return;\n  }\n\n    // 한 팀원의 일 하나를 실행 (job은 건드리지 않음)\n    const runTask = async (pt, results, files, next) => {\n      const a = agents.find((x) => x.name === pt.agent);\n      if (!a) return null;\n      try {\n        const info = {};\n        const raw = await callLive(a, [sys(a, pt.persona), { role: 'user', content: teamInput(job.mission, pt, results, files, next) }], info);\n        const sp = splitHandoff(raw);\n        const pf = parseFiles(sp.body, files);\n        const note = info.model && info.model !== normModel(a.model) ? '(⚠️ ' + a.model + ' 대신 ' + info.model + ' 가 답함)\\n' : '';\n        return { a, pf, out: pf.clean, handoff: sp.handoff, text: note + pf.clean };\n      } catch (e) {\n        if (e.message === 'DEADLINE' || e.message === 'CANCELLED') throw e;\n        return { a, pf: { files: [] }, out: '실패: ' + e.message, handoff: '', text: '❌ ' + e.message };\n      }\n    };\n    const record = (o, next) => {\n      ev({ type: 'agent', name: o.a.name, color: o.a.color, text: o.text, files: o.pf.files });\n      if (next && o.handoff) ev({ type: 'handoff', name: o.a.name, color: o.a.color, to: next, text: o.handoff });\n      o.pf.files.forEach((f) => { if (!f.cut || !job.files.some((x) => x.name === f.name)) upsertFile(job.files, f); });\n      job.results.push({ name: o.a.name, out: o.out, handoff: o.handoff });\n    };\n\n  if (job.phase === 'tasks') {\n    if (job.idx >= job.planTasks.length) { job.phase = job.loop ? 'cycle' : 'final'; return; }\n\n    if (job.mode === 'par') {\n      const rest = job.planTasks.filter((t) => !t.done);\n      const settled = await Promise.allSettled(rest.map(async (pt) => {\n        const o = await runTask(pt, [], [], null);\n        if (o) record(o, null);\n        pt.done = true; job.done = job.planTasks.filter((t) => t.done).length;\n        await saveJob(job);\n      }));\n      const failed = settled.find((x) => x.status === 'rejected');\n      if (failed) throw failed.reason;\n      job.idx = job.planTasks.length;\n      return;\n    }\n\n    // 릴레이: 앞 사람이 넘긴 정보와 파일을 받아서 작업\n    const pt = job.planTasks[job.idx];\n    const nx = job.planTasks[job.idx + 1];\n    const next = nx ? nx.agent : null;\n    const o = await runTask(pt, job.results, job.files, next);\n    if (o) record(o, next || sum.name);\n    pt.done = true;\n    job.idx++; job.done = job.idx;\n    return;\n  }\n\n  if (job.phase === 'cycle') {\n    // 정지는 사이클 사이(검토 시작 전)에서만 확인해서 돌던 사이클은 끝까지 돈다\n    if (!job.fix) {\n      const stop = await redis(['EXISTS', 'stop:' + job.id]);\n      if (stop || job.cycle >= MAX_CYCLE || job.fails >= 3) {\n        ev({ type: 'agent', name: '서버', color: '#38bdf8', text: stop ? '⏸ 사이클 정지 → 최종 결산' : job.fails >= 3 ? '⚠️ 3번 연속 실패해서 결산으로 넘어가' : '⚠️ ' + MAX_CYCLE + '사이클 도달 → 최종 결산' });\n        job.phase = 'final'; return;\n      }\n      job.cycle++;\n    }\n    const reviewer = agents.find((a) => a.name === '검토자') || members[0] || sum;\n    const fixer = agents.find((a) => a.name === '개발자') || members[0] || sum;\n    const a = job.fix ? fixer : reviewer, other = job.fix ? reviewer : fixer;\n    const task = Object.assign({ agent: a.name }, cycleTask(job.cycle, job.fix));\n    // 앱에서 돌려 본 실행 에러가 있으면 검토자에게 알려준다\n    if (!job.fix) {\n      const errs = await redis(['GET', 'err:' + job.id]);\n      if (errs) task.prompt += '\\n\\n[실제로 실행해 보니 난 에러 - 이것부터 분석해]\\n' + errs;\n    }\n    const o = await runTask(task, job.results.slice(-4), job.files, other.name);\n    o.text = '🔁 사이클 ' + job.cycle + (job.fix ? ' · 수정' : ' · 버그 찾기') + '\\n' + o.text;\n    record(o, other.name);\n    job.results = job.results.slice(-6);\n    job.fails = o.out.startsWith('실패:') ? job.fails + 1 : 0;\n    job.fix = !job.fix;\n    // 오래된 기록은 줄여서 저장 용량이 계속 늘지 않게\n    job.events.slice(0, -12).forEach((e, i) => {\n      if (e.text && e.text.length > 600) e.text = e.text.slice(0, 600) + '…';\n      if (e.files) e.files = e.files.filter((f) => !job.events.slice(i + 1).some((x) => (x.files || []).some((g) => g.name === f.name)));\n    });\n    return;\n  }\n\n  if (job.phase === 'final') {\n    if (wantsHtml(job.mission) && !job.files.some((f) => /\\.html?$/i.test(f.name))) {\n      const dev = agents.find((a) => a.name === '개발자') || sum;\n      try {\n        const raw = await callLive(dev, [sys(dev), { role: 'user', content: finalInput(job.mission, job.results, []) + '\\n\\n' + HTML_ASK }]);\n        const pf = parseFiles(raw);\n        pf.files.forEach((f) => upsertFile(job.files, f));\n        ev({ type: 'agent', name: dev.name, color: dev.color, text: pf.clean, files: pf.files });\n      } catch (e) {\n        if (e.message === 'DEADLINE' || e.message === 'CANCELLED') throw e;\n        ev({ type: 'error', name: dev.name, color: dev.color, text: '❌ HTML 생성 실패: ' + e.message });\n      }\n    }\n    try {\n      const out = await callLive(sum, [sys(sum), { role: 'user', content: finalInput(job.mission, job.results, job.files) }]);\n      ev({ type: 'final', name: sum.name, color: sum.color, text: out });\n    } catch (e) {\n      if (e.message === 'DEADLINE' || e.message === 'CANCELLED') throw e;\n      ev({ type: 'error', name: sum.name, color: sum.color, text: '❌ 최종 정리 실패: ' + e.message });\n    }\n    job.done = job.total; job.phase = 'done'; job.status = 'done'; scrub(job);\n    return;\n  }\n  job.status = 'done'; scrub(job);\n}\n\n// 글이 늘고 있으면 몇 번이든 계속, 5번 연속 진전이 없을 때만 포기\nfunction keepGoing(job) {\n  const size = Object.values(job.partial || {}).join('').length;\n  job.late = size > (job.size || 0) ? 0 : (job.late || 0) + 1;\n  job.size = size;\n  return job.late < 5;\n}\n\nasync function work(host, id, token) {\n  const t0 = Date.now();\n  const deadline = t0 + 270000;\n  const ac = new AbortController();\n  const live = {};\n  let lastFlush = 0, flushing = false, dirty = false;\n  const flush = async (force) => {\n    if (flushing) { dirty = true; return; }\n    if (!force && Date.now() - lastFlush < 900) { dirty = true; return; }\n    flushing = true; dirty = false; lastFlush = Date.now();\n    try {\n      const arr = Object.values(live);\n      if (arr.length) await redis(['SET', 'live:' + id, JSON.stringify(arr), 'EX', '900']);\n      else await redis(['DEL', 'live:' + id]);\n    } catch (e) {}\n    flushing = false;\n  };\n  const ctx = {\n    deadline, signal: ac.signal,\n    liveSet: (name, color, o) => { live[name] = Object.assign(live[name] || { name, color }, o); flush(false); },\n    liveDel: async (name) => { delete live[name]; await flush(true); },\n  };\n  // 중단 감시 + 밀린 실시간 글 내보내기\n  const timer = setInterval(async () => {\n    try { if (await redis(['EXISTS', 'cancel:' + id])) ac.abort(); } catch (e) {}\n    if (dirty) flush(false);\n  }, 1200);\n\n  let job = null;\n  try {\n    job = await getJob(id);\n    if (job && job.status === 'running') {\n      while (job.status === 'running' && Date.now() - t0 < 150000) {\n        if (await redis(['EXISTS', 'cancel:' + id])) throw new Error('CANCELLED');\n        await step(job, ctx);\n        job.late = 0; job.size = 0;\n        await saveJob(job);\n      }\n    }\n  } catch (e) {\n    if (job && e.message === 'CANCELLED') {\n      job.status = 'cancelled';\n      job.events.push({ at: Date.now(), type: 'error', name: '서버', color: '#f87171', text: '⏹ 사용자가 중단했어' });\n      scrub(job);\n      try { await saveJob(job); } catch (e2) {}\n    } else if (job && e.message === 'DEADLINE' && keepGoing(job)) {\n      try { await saveJob(job); } catch (e2) {}\n    } else if (job) {\n      job.status = 'error'; job.error = e.message === 'DEADLINE' ? '모델이 계속 답을 안 줘. 다른 모델로 바꿔줘' : e.message;\n      job.events.push({ at: Date.now(), type: 'error', name: '서버', color: '#f87171', text: '❌ ' + job.error });\n      scrub(job);\n      try { await saveJob(job); } catch (e2) {}\n    }\n  }\n  clearInterval(timer);\n  Object.keys(live).forEach((k) => delete live[k]);\n  await flush(true);\n  try { await redis(['DEL', 'lock:' + id]); } catch (e) {}\n  if (job && job.status === 'running') {\n    try { await trigger(host, id, token); } catch (e) {}\n  }\n}\n\nexport default async function handler(req, res) {\n  if (cors(req, res)) return;\n  try {\n    const id = String(req.query.id || '');\n    const job = await getJob(id);\n    if (!job || req.headers['x-token'] !== job.token) return res.status(403).json({ error: 'forbidden' });\n    if (job.status !== 'running') return res.status(200).json({ ok: true, status: job.status });\n    const got = await redis(['SET', 'lock:' + id, '1', 'NX', 'EX', '295']);\n    if (got !== 'OK') return res.status(200).json({ ok: true, locked: true });\n    waitUntil(work(req.headers.host, id, job.token));\n    return res.status(202).json({ ok: true });\n  } catch (e) {\n    return res.status(500).json({ error: e.message });\n  }\n}\n","api/job.js":"import { waitUntil } from '@vercel/functions';\nimport { cors, redis, getJob, saveJob, scrub, trigger } from './_lib.js';\n\nexport default async function handler(req, res) {\n  if (cors(req, res)) return;\n  try {\n    const id = String(req.query.id || '');\n\n    // 서버 모드 준비 상태 확인\n    if (id === 'health') {\n      try { await redis(['PING']); return res.status(200).json({ ok: true, redis: true, ver: 7 }); }\n      catch (e) { return res.status(200).json({ ok: true, redis: false, ver: 7, error: e.message }); }\n    }\n\n    if (!/^[a-f0-9]{32}$/.test(id)) return res.status(404).json({ error: 'not found' });\n    const [jv, lv] = await redis(['MGET', 'job:' + id, 'live:' + id]);\n    const job = jv ? JSON.parse(jv) : null;\n    if (!job) return res.status(404).json({ error: 'not found' });\n    let live = [];\n    if (job.status === 'running' && lv) { try { live = JSON.parse(lv); } catch (e) {} }\n\n    // 중단\n    if (req.method === 'POST' && req.query.stop) {\n      await redis(['SET', 'stop:' + id, '1', 'EX', '86400']);\n      return res.status(200).json({ ok: true });\n    }\n\n    if (req.method === 'POST') {\n      if (job.status === 'running') {\n        await redis(['SET', 'cancel:' + id, '1', 'EX', '3600']);\n        const locked = await redis(['EXISTS', 'lock:' + id]);\n        if (!locked) {\n          job.status = 'cancelled';\n          job.events.push({ at: Date.now(), type: 'error', name: '서버', color: '#f87171', text: '⏹ 사용자가 중단했어' });\n          scrub(job);\n          await saveJob(job);\n        }\n      }\n      return res.status(200).json({ ok: true });\n    }\n\n    // 워치독: 서버 작업이 죽었으면 폴링할 때 다시 깨운다\n    if (job.status === 'running' && Date.now() - (job.updated || job.created) > 330000) {\n      waitUntil(trigger(req.headers.host, id, job.token));\n    }\n\n    // 연속 작업의 자기 호출이 끊기면 화면에서 확인할 때 바로 다시 깨운다\n    else if (job.status === 'running' && job.loop && Date.now() - job.updated > 20000 && !(await redis(['EXISTS', 'lock:' + id]))) {\n      waitUntil(trigger(req.headers.host, id, job.token));\n    }\n\n    if (typeof req.query.errs === 'string') {\n      await redis(['SET', 'err:' + id, req.query.errs.slice(0, 1500), 'EX', '86400']);\n    }\n\n    const from = Math.max(0, parseInt(req.query.from || '0', 10) || 0);\n    return res.status(200).json({\n      status: job.status, phase: job.phase, loop: !!job.loop, cycle: job.cycle || 0, stopping: job.loop ? !!(await redis(['EXISTS', 'stop:' + id])) : false, done: job.done || 0, total: job.total || 0,\n      error: job.error || '', count: job.events.length, events: job.events.slice(from), live,\n    });\n  } catch (e) {\n    return res.status(500).json({ error: e.message });\n  }\n}\n","package.json":"{\n  \"name\": \"nvidia-studio-server\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"dependencies\": {\n    \"@vercel/functions\": \"^2.0.0\"\n  }\n}\n","api/image.js":"// 그림 생성 중계 (NVIDIA 이미지 서버는 브라우저에서 직접 못 불러서 필요)\nexport const config = { maxDuration: 120 };\n\nconst ALLOWED = ['black-forest-labs/flux-3-image-klein', 'black-forest-labs/flux.1-schnell', 'black-forest-labs/flux.2-klein-4b'];\n\nexport default async function handler(req, res) {\n  res.setHeader('Access-Control-Allow-Origin', '*');\n  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');\n  res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');\n  if (req.method === 'OPTIONS') return res.status(204).end();\n  if (req.method !== 'POST') return res.status(405).json({ error: 'POST only' });\n  try {\n    const b = typeof req.body === 'string' ? JSON.parse(req.body) : req.body || {};\n    if (!ALLOWED.includes(b.model)) return res.status(400).json({ error: '지원하지 않는 모델' });\n    const r = await fetch('https://ai.api.nvidia.com/v1/genai/' + b.model, {\n      method: 'POST',\n      headers: { 'Content-Type': 'application/json', Accept: 'application/json', Authorization: req.headers.authorization || '' },\n      body: JSON.stringify(b.payload || {}),\n    });\n    const text = await r.text();\n    res.setHeader('Content-Type', r.headers.get('content-type') || 'application/json');\n    return res.status(r.status).send(text);\n  } catch (e) {\n    return res.status(502).json({ error: e.message });\n  }\n}\n","api/sync.js":"// 로그인 + 기기 간 동기화. 서버에는 암호화된 데이터만 저장된다\nimport { createHash } from 'node:crypto';\nimport { redis } from './_lib.js';\n\nconst sha = (s) => createHash('sha256').update(s).digest('hex');\n\nexport default async function handler(req, res) {\n  res.setHeader('Access-Control-Allow-Origin', '*');\n  res.setHeader('Access-Control-Allow-Headers', 'Content-Type');\n  res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');\n  res.setHeader('Cache-Control', 'no-store');\n  if (req.method === 'OPTIONS') return res.status(204).end();\n  if (req.method !== 'POST') return res.status(405).json({ error: 'POST only' });\n  const fail = (code, error) => res.status(code).json({ error });\n  try {\n    const b = typeof req.body === 'string' ? JSON.parse(req.body) : req.body || {};\n    const id = String(b.id || '').trim().toLowerCase();\n    if (!/^[a-z0-9_.-]{3,32}$/.test(id) || !/^[0-9a-f]{64}$/.test(b.auth || '')) return fail(400, '아이디는 영문·숫자 3~32자야');\n    const key = 'user:' + id;\n\n    if (Number(await redis(['GET', 'fail:' + id])) >= 10) return fail(429, '비번을 너무 많이 틀렸어. 15분 뒤에 해줘');\n\n    if (b.action === 'register') {\n      // 기본은 계정 1개만 (남이 내 서버에 가입하지 못하게). 더 만들려면 환경변수 ALLOW_SIGNUP=1\n      if (!process.env.ALLOW_SIGNUP) {\n        await redis(['SET', 'owner', id, 'NX']);\n        if ((await redis(['GET', 'owner'])) !== id) return fail(403, '이미 주인 계정이 있어. 그 아이디로 로그인해');\n      }\n      const ok = await redis(['SET', key, JSON.stringify({ hash: sha(b.auth), rev: 0, data: '' }), 'NX']);\n      return ok ? res.status(200).json({ rev: 0, data: '' }) : fail(409, '이미 있는 아이디야. 로그인해');\n    }\n\n    const user = JSON.parse((await redis(['GET', key])) || 'null');\n    if (!user || user.hash !== sha(b.auth)) {\n      await redis(['INCR', 'fail:' + id]);\n      await redis(['EXPIRE', 'fail:' + id, '900']);\n      return fail(401, '아이디나 비번이 틀렸어');\n    }\n\n    if (b.action === 'load') {\n      if (b.rev === user.rev) return res.status(200).json({ rev: user.rev, same: true });\n      return res.status(200).json({ rev: user.rev, data: user.data });\n    }\n    if (b.action === 'save') {\n      if (b.rev !== user.rev) return res.status(409).json({ rev: user.rev, data: user.data });\n      const next = { hash: user.hash, rev: user.rev + 1, data: String(b.data || '') };\n      await redis(['SET', key, JSON.stringify(next)]);\n      return res.status(200).json({ rev: next.rev });\n    }\n    return fail(400, '알 수 없는 요청');\n  } catch (e) {\n    return fail(500, e.message);\n  }\n}\n"};
 let srvText='', srvFinal='', srvId=null, srvSeen=0, srvPolling=false, srvFiles=[], srvGen=0;
 const srvBase=()=>(vercelUrl||'').replace(/\/$/,'');
 function srvHint(){ const h=$('srvHint'); if(h) h.textContent=$('srvMode').checked?'☁️ 서버에서 실행 · 앱을 꺼도 계속돼 (설정 4번 필요)':'📱 이 폰에서 실행 · 화면을 켜둬야 해'; }
@@ -832,6 +1092,7 @@ function srvApply(j){
    if(e.type!=='error') srvFinal=e.text||srvFinal;
    const el=talkEl(fin?'✅ 최종 - '+e.name:e.name,e.color||'#999',e.text||'',fin);
    area.appendChild(el);
+   reportErrors(e.files);
    (e.files||[]).forEach(f=>{ upsertFile(srvFiles,f); el.querySelector('.talkbody').appendChild(fileCardEl(f)); });
    if(fin){ const copy=document.createElement('button'); copy.className='btn ghost'; copy.textContent='최종 결과 복사'; copy.onclick=()=>{navigator.clipboard.writeText(e.text);alert('복사됨')}; el.querySelector('.talkbody').appendChild(copy); }
   }
@@ -874,6 +1135,7 @@ async function newRoom(){
  if(running && !confirm('진행 중인 작업을 중단하고 새 방을 열까?')) return;
  if(srvId){ const id=srvId; try{ await fetch(srvBase()+'/api/job?id='+id,{method:'POST'}); }catch(e){} }
  srvId=null; srvPolling=false; srvGen++; srvSeen=0; srvFiles=[];
+ stashRoom(); localStorage.removeItem('nv_teamid'); autoRunning=false; roomList();
  localStorage.removeItem('nv_srv'); localStorage.removeItem('nv_room'); localStorage.removeItem('nv_teamimg'); roomHint(); srvFinal='';
  jobRunning=false; try{ clearJob(); }catch(e){} try{ stopKeepAlive(); keepAwake(false); }catch(e){}
  $('teamBox').innerHTML='';
@@ -906,7 +1168,7 @@ async function srvPoll(restoring){
   if(j&&!j.error||j&&j.status){
    if(restoring){ restoring=false; if(j.status==='running') show('team'); }
    srvApply(j); srvProgress(j);
-   if(j.status!=='running'){ saveRoom(srvText,srvFinal,srvFiles.slice()); srvEnd(); if(j.status==='done') notifyDone('최종 결과가 나왔어'); break; }
+   if(j.status!=='running'){ saveRoom(srvText,srvFinal,srvFiles.slice()); if(j.status==='done') setTimeout(()=>afterJob((getRoom()||{}).files),500); srvEnd(); if(j.status==='done') notifyDone('최종 결과가 나왔어'); break; }
   }
   await sleep(document.hidden?6000:1500);
  }
@@ -942,7 +1204,8 @@ async function runServerTeam(mission){
  const base=srvBase(); if(!base) return alert('설정에서 Vercel 주소부터 넣어줘');
  if(srvId) return alert('이미 서버에서 실행 중이야');
  const payload=agents.map(a=>({name:a.name,role:a.role,model:a.model,color:a.color,key:(keys[a.keyIdx||0]||keys[0]||{}).value||''}));
- if(payload.some(a=>!a.key)) return alert('API 키가 없는 에이전트가 있어. 설정에서 키를 추가해줘');
+ if(payload.some(a=>isWeb(a.model))) return alert('브라우저 모델(web:)은 서버 모드에서 못 써. 서버 모드를 끄거나 에이전트 모델을 바꿔줘');
+ if(payload.some(a=>!a.key&&!isHf(a.model))) return alert('API 키가 없는 에이전트가 있어. 설정에서 키를 추가해줘');
  const text=mission, room=getRoom();
  if(room) mission=followMission(text,room);
  const tk=takeAtt(mission,room); mission=tk.mission+paintNote();
@@ -953,7 +1216,7 @@ async function runServerTeam(mission){
  srvFiles=tk.files.slice(); renderShelf();
  const typing=talkTypingEl('서버','#a78bfa','서버에 작업 맡기는 중'); area.appendChild(typing);
  try{
-  const r=await fetchRetry(base+'/api/start',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({mission,mode:room||tk.files.length||$('loopMode').checked?'seq':$('mode').value,loop:$('loopMode').checked,agents:payload,models:MODELS,files:tk.files,...(room?{prev:prevText(room)}:{})})});
+  const r=await fetchRetry(base+'/api/start',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({mission,mode:room||tk.files.length||loopOn()?'seq':$('mode').value,loop:loopOn(),agents:payload,models:MODELS.filter(m=>!isWeb(m)),custom:Object.fromEntries(CUSTOM.filter(c=>!c.local).map(c=>['hf:'+c.name,{url:c.url,model:c.model,token:c.token||''}])),files:tk.files,...(room?{prev:prevText(room)}:{})})});
   const t=await r.text(); typing.remove();
   if(r.status===404) throw new Error('서버 코드(api/start.js)가 배포 안 됐어. 설정 4번을 먼저 해줘');
   if(!r.ok) throw new Error('HTTP '+r.status+' '+t.slice(0,200));
@@ -969,6 +1232,130 @@ document.addEventListener('visibilitychange',()=>{ if(!document.hidden&&srvId&&!
 renderServerFiles(); srvHint(); roomHint();
 
 initCode(); render(); $('sysPrompt').value=localStorage.getItem('nv_sys')||''; renderChat(); show('chat');
+/* ===== 실행 검사 · 이전 버전 · 팀 대화 저장 ===== */
+let autoRunning=false;
+const loopOn=()=>$('loopMode').checked&&!autoRunning;
+/* 만든 HTML을 화면 밖에서 돌려 보고 에러를 모은다 */
+const PROBE=`<script>(()=>{const say=t=>parent.postMessage({nvErr:String(t).slice(0,300)},'*');
+const mem=()=>{const m={};return{getItem:k=>k in m?m[k]:null,setItem:(k,v)=>{m[k]=String(v)},removeItem:k=>{delete m[k]},clear(){for(const k in m)delete m[k]},key:i=>Object.keys(m)[i]??null,get length(){return Object.keys(m).length}}};
+for(const n of['localStorage','sessionStorage']){try{Object.defineProperty(window,n,{value:mem(),configurable:true})}catch(e){}}
+addEventListener('error',e=>{if(e.target&&e.target!==window)say('불러오기 실패: '+(e.target.src||e.target.href||e.target.tagName));else say(e.message+' (줄 '+e.lineno+')')},true);
+addEventListener('unhandledrejection',e=>say('Promise 에러: '+(e.reason&&e.reason.message||e.reason)));
+const ce=console.error;console.error=(...a)=>{say(a.join(' '));ce(...a)};})()<\/script>`;
+function withProbe(html){ const m=html.match(/<head[^>]*>|<!doctype[^>]*>/i); const at=m?m.index+m[0].length:0; return html.slice(0,at)+PROBE+html.slice(at); }
+function runHtml(html){
+ return new Promise(res=>{
+  const errs=new Set(), fr=document.createElement('iframe');
+  fr.setAttribute('sandbox','allow-scripts'); fr.style.cssText='position:fixed;left:-10000px;top:0;width:390px;height:700px;border:0';
+  const on=e=>{ if(e.source===fr.contentWindow&&e.data&&e.data.nvErr&&errs.size<8) errs.add(e.data.nvErr); };
+  addEventListener('message',on);
+  fr.srcdoc=withProbe(html); document.body.appendChild(fr);
+  setTimeout(()=>{ removeEventListener('message',on); fr.remove(); res([...errs]); },2500);
+ });
+}
+async function testFiles(files){
+ if(!$('autoTest').checked) return '';
+ const out=[];
+ for(const f of (files||[]).filter(f=>/\.html?$/i.test(f.name))){
+  const mark=f.name+':'+f.content.length;
+  /* 지난번 검사 중 앱이 멈췄던 파일은 건너뛴다 */
+  if(localStorage.getItem('nvx_testing')===mark) continue;
+  localStorage.setItem('nvx_testing',mark);
+  const errs=await runHtml(await inlineImages(f.content));
+  localStorage.removeItem('nvx_testing');
+  errs.forEach(e=>out.push(f.name+': '+e));
+ }
+ return out.join('\n').slice(0,1500);
+}
+function note(name,text){ const a=$('talkArea'); if(a) a.appendChild(talkEl(name,'#38bdf8',text,false)); }
+/* 작업이 끝나면 한 번만 자동으로 고치게 시킨다 */
+async function afterJob(files){
+ const errs=await testFiles(files), wasAuto=autoRunning; autoRunning=false;
+ if(!errs){ if(wasAuto) note('실행 검사','✅ 다시 돌려 보니 에러가 없어'); return; }
+ if(wasAuto||jobRunning||srvId||$('mission').value) return note('실행 검사','⚠️ 아직 에러가 있어. 이어서 시키면 돼\n'+errs);
+ note('실행 검사','🐞 실행 에러 발견 → 자동 수정 시작\n'+errs);
+ $('mission').value='만든 파일을 실행하니 에러가 났어. 원인을 고쳐:\n'+errs;
+ runTeam(true);
+}
+/* 이전 버전 */
+function versions(){ try{ return JSON.parse(localStorage.getItem('nv_vers')||'{}'); }catch(e){ return {}; } }
+function saveVersion(name,content){
+ const v=versions(), l=(v[name]||[]).filter(x=>x.content!==content); l.push({at:Date.now(),content}); v[name]=l.slice(-5);
+ /* 합쳐서 30만 자까지, 오래된 것부터 버림 */
+ const size=()=>Object.values(v).flat().reduce((s,x)=>s+x.content.length,0);
+ while(size()>300000){ const k=Object.keys(v).filter(k=>v[k].length).sort((a,b)=>v[a][0].at-v[b][0].at)[0]; v[k].shift(); if(!v[k].length) delete v[k]; }
+ try{ localStorage.setItem('nv_vers',JSON.stringify(v)); }catch(e){}
+}
+function restoreVersion(name,content){
+ if(jobRunning||srvId) return alert('작업이 끝난 뒤에 되돌려줘');
+ const room=getRoom();
+ const cur=(room&&room.files.find(f=>f.name===name))||srvFiles.find(f=>f.name===name);
+ if(cur) saveVersion(name,cur.content);
+ if(room){ const i=room.files.findIndex(f=>f.name===name), f={name,content}; i<0?room.files.push(f):room.files[i]=f; localStorage.setItem('nv_room',JSON.stringify(room)); srvFiles=room.files.slice(); }
+ else { const i=srvFiles.findIndex(f=>f.name===name); if(i>=0) srvFiles[i]={name,content}; }
+ renderShelf();
+ const a=$('talkArea'); if(a){ const el=talkEl('되돌림','#38bdf8',name+' 을 이전 버전으로 되돌렸어. 다음 지시는 이 버전부터 이어져.',false); el.querySelector('.talkbody').appendChild(fileCardEl({name,content})); a.appendChild(el); }
+}
+function showVersions(name){
+ const l=(versions()[name]||[]).slice().reverse();
+ const w=document.createElement('div'); w.style.cssText='position:fixed;inset:0;z-index:90;background:#0e0f13;overflow:auto;padding:calc(16px + env(safe-area-inset-top)) 16px 30px';
+ w.innerHTML='<b>🕘 '+esc(name)+' 이전 버전</b><button class="btn ghost" style="width:100%">닫기</button>'; w.querySelector('button').onclick=()=>w.remove();
+ l.forEach(x=>{ const d=document.createElement('div'); d.className='card'; d.innerHTML='<div class="small">'+new Date(x.at).toLocaleString()+' · '+x.content.length+'자</div><div class="row"><button class="btn sm ghost">보기</button><button class="btn sm">되돌리기</button></div>';
+  const [see,back]=d.querySelectorAll('button'); see.onclick=()=>previewFile({name,content:x.content}); back.onclick=()=>{ w.remove(); restoreVersion(name,x.content); }; w.appendChild(d); });
+ document.body.appendChild(w);
+}
+/* 팀 대화 저장 */
+let logging=true;
+function teamRooms(){ try{ return JSON.parse(localStorage.getItem('nv_teamrooms')||'[]'); }catch(e){ return []; } }
+function saveTeamRooms(l){
+ l=l.slice(-10); const size=()=>JSON.stringify(l).length;
+ while(size()>250000){ if(l.length>1) l.shift(); else if(l[0].log.length>1) l[0].log.shift(); else break; }
+ try{ localStorage.setItem('nv_teamrooms',JSON.stringify(l)); }catch(e){}
+ roomList();
+}
+function curRoomEntry(l,title){
+ let id=localStorage.getItem('nv_teamid'), r=l.find(x=>x.id===id);
+ if(!r){ r={id:String(Date.now()),title:String(title||'팀 작업').slice(0,30),log:[],room:null}; l.push(r); localStorage.setItem('nv_teamid',r.id); }
+ return r;
+}
+function logTalk(e){
+ if(!logging) return;
+ const l=teamRooms(), r=curRoomEntry(l,e.text); e.text=String(e.text).slice(0,6000);
+ /* 서버 기록을 다시 그릴 때 같은 말이 두 번 쌓이지 않게 */
+ if(!e.me&&r.log.slice(-60).some(x=>x.name===e.name&&x.text===e.text)) return;
+ r.log.push(e); saveTeamRooms(l);
+}
+function stashRoom(){ const l=teamRooms(), r=l.find(x=>x.id===localStorage.getItem('nv_teamid')); if(r){ r.room=getRoom(); saveTeamRooms(l); } }
+function roomList(){
+ const s=$('teamList'); if(!s) return; const l=teamRooms(), id=localStorage.getItem('nv_teamid');
+ s.style.display=l.length?'block':'none';
+ s.innerHTML='<option value="">📂 저장된 팀 대화</option>'+l.slice().reverse().map(r=>`<option value="${r.id}" ${r.id===id?'selected':''}>${esc(r.title)}</option>`).join('');
+}
+function openRoom(id){
+ if(!id||id===localStorage.getItem('nv_teamid')) return;
+ if(jobRunning||srvId){ alert('작업이 끝난 뒤에 열어줘'); return roomList(); }
+ stashRoom(); const r=teamRooms().find(x=>x.id===id); if(!r) return;
+ localStorage.setItem('nv_teamid',id); localStorage.removeItem('nv_job'); localStorage.removeItem('nv_teamimg');
+ r.room?localStorage.setItem('nv_room',JSON.stringify(r.room)):localStorage.removeItem('nv_room');
+ location.reload();
+}
+function restoreTeam(){
+ const r=teamRooms().find(x=>x.id===localStorage.getItem('nv_teamid')), room=getRoom();
+ if($('talkArea')||localStorage.getItem('nv_srv')||(!r&&!room)) return;
+ const h=document.createElement('div'); h.className='groupchat'; h.innerHTML='<div class="grouphead"><div><b>💬 지난 작업 - 이어서 시켜도 돼</b></div></div><div id="talkArea"></div>';
+ $('teamBox').appendChild(h); $('teamTools').style.display='flex';
+ logging=false;
+ (r?r.log:[]).forEach(e=>$('talkArea').appendChild(e.me?myBubble(e.text):talkEl(e.name,e.color,e.text,e.final)));
+ if(room){ const el=talkEl('현재 상태','#f472b6',r?'여기서부터 이어져.':room.final,true); (room.files||[]).forEach(f=>el.querySelector('.talkbody').appendChild(fileCardEl(f))); $('talkArea').appendChild(el); }
+ logging=true;
+}
+async function reportErrors(files){
+ const id=srvId; if(!id||!(files||[]).some(f=>/\.html?$/i.test(f.name))) return;
+ const errs=await testFiles(files);
+ try{ await fetch(srvBase()+'/api/job?id='+id+'&errs='+encodeURIComponent(errs)); }catch(e){}
+}
+$('autoTest').checked=localStorage.getItem('nv_autotest')!=='0';
+roomList();
 /* ===== 로그인 + 동기화 ===== */
 (()=>{
 const LS=localStorage, enc=new TextEncoder(), dec=new TextDecoder();
@@ -1100,13 +1487,7 @@ const card=document.createElement('div'); card.className='card';
 card.innerHTML=auth?`<b>👤 ${esc(auth.id)}</b><div class="small" id="syncState">동기화 준비 중</div><div class="row"><button class="btn sm" onclick="syncNow()">지금 동기화</button><button class="btn sm ghost" onclick="logout()">로그아웃</button></div>`
  :`<b>👤 로그인 안 됨</b><div class="small">로그인하면 다른 기기에서도 이어서 쓸 수 있어.</div><button class="btn sm" onclick="showLogin()">로그인</button>`;
 const set=$('keyList').closest('section'); set.insertBefore(card,set.firstChild);
-/* 지난 팀 작업 보여주기 (다른 기기에서도 이어서) */
-window.addEventListener('load',()=>{
- const room=getRoom(); if(!room||$('talkArea')||LS.getItem('nv_srv')) return;
- const h=document.createElement('div'); h.className='groupchat'; h.innerHTML='<div class="grouphead"><div><b>💬 지난 작업 - 이어서 시켜도 돼</b></div></div><div id="talkArea"></div>';
- $('teamBox').appendChild(h); $('teamTools').style.display='flex';
- const el=talkEl('지난 결과','#f472b6',room.final||'(결과 없음)',true); (room.files||[]).forEach(f=>el.querySelector('.talkbody').appendChild(fileCardEl(f))); $('talkArea').appendChild(el);
-});
+window.addEventListener('load',()=>{ restoreTeam(); roomList(); });
 if(auth){ setTimeout(sync,1500); setInterval(sync,15000); document.addEventListener('visibilitychange',()=>sync()); }
 else if(!LS.getItem('nvx_skip')) showLogin();
 })();
