@@ -162,7 +162,22 @@ export async function llm(model, key, messages, deadline, info, opts) {
 }
 
 // 팀 협업 도우미
-export function parseFiles(text){
+function applyEdits(src,body){
+  const pairs=[...body.matchAll(/^<{5,}[^\n]*\n([\s\S]*?)^={5,}[ \t]*\n([\s\S]*?)^>{5,}[^\n]*$/gm)];
+  let out=src.replace(/\r/g,''), ok=0, bad=0;
+  for(const m of pairs){
+    const find=m[1].replace(/\n$/,''), put=m[2].replace(/\n$/,'');
+    const parts=find.trim()?('\n'+out+'\n').split('\n'+find+'\n'):[];
+    if(parts.length===2){ out=(parts[0]+'\n'+put+'\n'+parts[1]).slice(1,-1); ok++; continue; }
+    /* 들여쓰기·줄끝 공백만 다른 경우 */
+    const L=out.split('\n'), F=find.split('\n').map(x=>x.trim()), hit=[];
+    for(let i=0;i+F.length<=L.length;i++) if(F.every((x,k)=>L[i+k].trim()===x)) hit.push(i);
+    if(find.trim()&&hit.length===1){ L.splice(hit[0],F.length,...put.split('\n')); out=L.join('\n'); ok++; } else bad++;
+  }
+  return {content:out,ok,bad:pairs.length?bad:1};
+}
+function upsertLocal(list,f){ const i=list.findIndex(x=>x.name===f.name); if(i<0) list.push(f); else list[i]=f; }
+export function parseFiles(text,base){
   const lines=String(text||'').replace(/\r/g,'').split('\n'), files=[], out=[];
   for(let i=0;i<lines.length;i++){
     const m=lines[i].match(/^\s*(`{3,})\s*(.*?)\s*$/);
@@ -170,6 +185,14 @@ export function parseFiles(text){
     const close=new RegExp('^\\s*`{'+m[1].length+',}\\s*$'), body=[];
     let j=i+1; while(j<lines.length&&!close.test(lines[j])) body.push(lines[j++]);
     const info=m[2], content=body.join('\n');
+    const ed=info.match(/^edit:\s*(.+)$/i);
+    if(ed){
+      const name=ed[1].trim(), prev=files.find(f=>f.name===name)||(base||[]).find(f=>f.name===name);
+      const r=prev?applyEdits(prev.content,content):{ok:0,bad:1};
+      if(r.ok){ upsertLocal(files,{name,content:r.content}); out.push('✂️ '+name+' '+r.ok+'곳 수정'); }
+      if(r.bad) out.push('⚠️ '+name+' 수정 '+r.bad+'곳은 원본과 안 맞아 적용 못 했어. 다음엔 전체 파일을 출력해야 해.');
+      i=j; continue;
+    }
     const f=info.match(/^file:\s*(.+)$/i)||info.match(/([\w가-힣.\/-]+\.(?:html?|css|js|py|md|txt|json|csv|svg))$/i);
     let name=f?f[1].trim():'';
     if(!name&&/<!doctype html|<html[\s>]/i.test(content.slice(0,500))) name='index.html';
@@ -195,8 +218,9 @@ export function teamInput(mission,pt,results,files,next){
   const last=results[results.length-1];
   if(last) s+='\n\n[📨 '+last.name+'이(가) 너에게 넘긴 것 - 반드시 이걸 토대로 작업해]\n'+(last.handoff||last.out.slice(0,3000));
   if(results.length) s+='\n\n[앞 팀원들 작업 결과]\n'+results.map(r=>'## '+r.name+'\n'+r.out.slice(0,6000)).join('\n\n');
-  if(files.length) s+='\n\n[현재 파일 - 고칠 땐 처음부터 끝까지 전체를 같은 파일명으로 다시 출력]\n'+files.map(f=>'```file:'+f.name+'\n'+f.content+'\n```').join('\n\n');
+  if(files.length) s+='\n\n[현재 파일 - 고칠 땐 전체를 다시 쓰지 말고 바뀌는 부분만 아래 [수정 형식]으로]\n'+files.map(f=>'```file:'+f.name+'\n'+f.content+'\n```').join('\n\n');
   s+='\n\n[규칙]\n- 앞에서 이미 한 건 반복하지 말고 이어서 발전시켜.\n- 파일이 필요하면 아래 형식으로, "..."나 "생략" 없이 전체를 출력해.\n```file:index.html\n파일 전체 내용\n```';
+  if(files.length) s+='\n- [수정 형식] SEARCH에는 원본에 딱 한 번 나오는 줄들을 글자 그대로 복사해. 여러 곳이면 블록 안에 반복해.\n```edit:파일명\n<<<<<<< SEARCH\n원래 코드\n=======\n새 코드\n>>>>>>> REPLACE\n```';
   s+='\n- 답 맨 끝에 반드시 "### 인수인계" 제목을 쓰고, '+(next?next+'에게':'마지막 정리 담당에게')+' 넘길 핵심 정보와 다음에 할 일을 5줄 이내로 적어.';
   return s;
 }

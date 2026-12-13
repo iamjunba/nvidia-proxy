@@ -37,7 +37,7 @@ function planText(plan) {
 const MAX_CYCLE = 50;
 function cycleTask(n, fix) {
   return fix
-    ? { prompt: '사이클 ' + n + ' 수정: 검토자가 넘긴 버그를 전부 고쳐. 멀쩡한 기능은 지우지 마. 파일이 있으면 고친 파일 전체를 같은 이름으로 출력하고, 뭘 고쳤는지 짧게 적어.' }
+    ? { prompt: '사이클 ' + n + ' 수정: 검토자가 넘긴 버그를 전부 고쳐. 멀쩡한 기능은 지우지 마. 파일은 바뀌는 부분만 [수정 형식]으로 출력하고, 뭘 고쳤는지 짧게 적어.' }
     : { prompt: '사이클 ' + n + ' 검토: 현재 파일과 결과에서 실제 버그와 오류를 찾아 원인과 고칠 방법을 목록으로 적어. 이미 고친 건 반복하지 마. 버그가 없으면 가장 필요한 개선 1~3개를 골라. 코드 파일 전체는 출력하지 마.' };
 }
 
@@ -104,7 +104,7 @@ async function step(job, ctx) {
         const info = {};
         const raw = await callLive(a, [sys(a, pt.persona), { role: 'user', content: teamInput(job.mission, pt, results, files, next) }], info);
         const sp = splitHandoff(raw);
-        const pf = parseFiles(sp.body);
+        const pf = parseFiles(sp.body, files);
         const note = info.model && info.model !== normModel(a.model) ? '(⚠️ ' + a.model + ' 대신 ' + info.model + ' 가 답함)\n' : '';
         return { a, pf, out: pf.clean, handoff: sp.handoff, text: note + pf.clean };
       } catch (e) {
@@ -160,7 +160,13 @@ async function step(job, ctx) {
     const reviewer = agents.find((a) => a.name === '검토자') || members[0] || sum;
     const fixer = agents.find((a) => a.name === '개발자') || members[0] || sum;
     const a = job.fix ? fixer : reviewer, other = job.fix ? reviewer : fixer;
-    const o = await runTask(Object.assign({ agent: a.name }, cycleTask(job.cycle, job.fix)), job.results.slice(-4), job.files, other.name);
+    const task = Object.assign({ agent: a.name }, cycleTask(job.cycle, job.fix));
+    // 앱에서 돌려 본 실행 에러가 있으면 검토자에게 알려준다
+    if (!job.fix) {
+      const errs = await redis(['GET', 'err:' + job.id]);
+      if (errs) task.prompt += '\n\n[실제로 실행해 보니 난 에러 - 이것부터 분석해]\n' + errs;
+    }
+    const o = await runTask(task, job.results.slice(-4), job.files, other.name);
     o.text = '🔁 사이클 ' + job.cycle + (job.fix ? ' · 수정' : ' · 버그 찾기') + '\n' + o.text;
     record(o, other.name);
     job.results = job.results.slice(-6);

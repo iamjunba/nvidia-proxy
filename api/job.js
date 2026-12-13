@@ -8,8 +8,8 @@ export default async function handler(req, res) {
 
     // 서버 모드 준비 상태 확인
     if (id === 'health') {
-      try { await redis(['PING']); return res.status(200).json({ ok: true, redis: true, ver: 6 }); }
-      catch (e) { return res.status(200).json({ ok: true, redis: false, ver: 6, error: e.message }); }
+      try { await redis(['PING']); return res.status(200).json({ ok: true, redis: true, ver: 7 }); }
+      catch (e) { return res.status(200).json({ ok: true, redis: false, ver: 7, error: e.message }); }
     }
 
     if (!/^[a-f0-9]{32}$/.test(id)) return res.status(404).json({ error: 'not found' });
@@ -47,6 +47,10 @@ export default async function handler(req, res) {
     // 연속 작업의 자기 호출이 끊기면 화면에서 확인할 때 바로 다시 깨운다
     else if (job.status === 'running' && job.loop && Date.now() - job.updated > 20000 && !(await redis(['EXISTS', 'lock:' + id]))) {
       waitUntil(trigger(req.headers.host, id, job.token));
+    }
+
+    if (typeof req.query.errs === 'string') {
+      await redis(['SET', 'err:' + id, req.query.errs.slice(0, 1500), 'EX', '86400']);
     }
 
     const from = Math.max(0, parseInt(req.query.from || '0', 10) || 0);
