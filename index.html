@@ -35,7 +35,7 @@ textarea{min-height:70px;resize:vertical}
 /* 하단 탭바 + 입력창 */
 .tabbar{position:fixed;left:0;right:0;bottom:0;z-index:50;height:calc(var(--nav-h) + env(safe-area-inset-bottom));padding-bottom:env(safe-area-inset-bottom);background:rgba(18,20,26,.98);border-top:1px solid #222;display:grid;grid-template-columns:repeat(3,1fr)}
 .tabbar button{border:0;background:transparent;color:#aaa;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:11px;font-weight:700}
-.tabbar button i{font-style:normal;font-size:20px}
+.tabbar button i{font-style:normal;font-size:20px;display:flex}
 .tabbar button.on{color:#fff}.tabbar button.on i{filter:none}
 .tabbar button.on::after{content:"";width:22px;height:3px;border-radius:3px;background:var(--accent);margin-top:2px}
 #composer,#teamComposer{position:fixed;left:0;right:0;bottom:calc(var(--nav-h) + env(safe-area-inset-bottom));z-index:40;background:#12141a;border-top:1px solid #222;padding:10px}
@@ -121,9 +121,9 @@ pre{white-space:pre-wrap;font-size:12px;background:#000;padding:10px;border-radi
 <section id="tab-chat">
 <div class="toolbar"><select id="chatModel"></select><select id="chatKey" style="max-width:120px"></select><button class="btn sm ghost" onclick="newChat()">새 대화</button></div>
 <div class="toolbar"><select id="chatList" onchange="openChat(this.value)" aria-label="저장된 대화"></select><button class="btn sm ghost" onclick="delChat()">삭제</button></div>
-<details class="card fold"><summary><span class="small">📝 프롬프트 (자동 저장 · 모든 단독 대화에 적용)</span><span class="chev">▾</span></summary><textarea id="sysPrompt" placeholder="예: 반말로 짧게 답해. 너는 게임 개발 도우미야." style="margin-top:8px" oninput="localStorage.setItem('nv_sys',this.value)"></textarea></details>
+<details class="card fold"><summary><span class="small">프롬프트 (자동 저장 · 모든 단독 대화에 적용)</span><span class="chev">▾</span></summary><textarea id="sysPrompt" placeholder="예: 반말로 짧게 답해. 너는 게임 개발 도우미야." style="margin-top:8px" oninput="localStorage.setItem('nv_sys',this.value)"></textarea></details>
 <div class="empty" id="chatEmpty">
-<div style="font-size:34px">💬</div>
+
 <div style="margin-top:6px;color:#ddd;font-weight:700">무엇이든 물어봐</div>
 <div class="small" style="margin-top:4px">모델이 안 되면 자동으로 다음 모델로 넘어가.</div>
 <div class="chips"><button onclick="fillQ('두 모델 차이를 표로 정리해줘')">모델 비교</button><button onclick="fillQ('이 코드의 버그를 찾아줘')">버그 찾기</button><button onclick="fillQ('핵심만 3줄로 요약해줘')">3줄 요약</button></div>
@@ -134,8 +134,8 @@ pre{white-space:pre-wrap;font-size:12px;background:#000;padding:10px;border-radi
 <!-- 팀 분업 -->
 <section id="tab-team" style="display:none">
 <div class="card">
-<details class="fold optbox"><summary><span class="small">⚙️ 실행 옵션 (서버 · 진행 방식 · 알림)</span><span class="chev">▾</span></summary>
-<label class="chk"><input type="checkbox" id="srvMode" checked onchange="srvHint()"> <span>☁️ 서버에서 실행 (앱 꺼도 계속)</span></label>
+<details class="fold optbox"><summary><span class="small">실행 옵션 (서버 · 진행 방식 · 알림)</span><span class="chev">▾</span></summary>
+<label class="chk"><input type="checkbox" id="srvMode" checked onchange="srvHint()"> <span>서버에서 실행 (앱 꺼도 계속)</span></label>
 <label>진행 방식</label><select id="mode"><option value="seq">릴레이 - 앞 사람이 넘긴 걸 토대로 작업</option><option value="par">병렬 - 동시에 따로 작업 (빠름, 전달 없음)</option></select>
 <label class="chk"><input type="checkbox" id="bgKeep" checked> <span>백그라운드 유지 (화면 꺼짐 방지 + 중간 저장)</span></label>
 <label class="chk"><input type="checkbox" id="bgNotify" checked> <span>끝나면 알림 보내기</span></label>
@@ -143,19 +143,19 @@ pre{white-space:pre-wrap;font-size:12px;background:#000;padding:10px;border-radi
 </details>
 <div class="small" style="margin-top:8px">기획자가 미션을 보고 필요한 사람만 골라서 지시해.</div>
 <div class="small" id="srvHint" style="margin-top:4px"></div>
-<label class="row" style="margin:10px 0 0;font-size:14px;color:#eee"><input type="checkbox" id="loopMode" style="width:18px"> 🔁 연속 작업 (버그 찾기 → 수정 반복)</label>
-<label class="row" style="margin:8px 0 0;font-size:14px;color:#eee"><input type="checkbox" id="autoTest" style="width:18px" checked onchange="localStorage.setItem('nv_autotest',this.checked?'1':'0')"> 🐞 만든 HTML 실행해 보고 에러 자동 수정</label>
-<button class="btn ghost" id="resumeBtn" onclick="resumeJob()" style="display:none">⏯ 중단된 작업 이어하기</button>
-<button class="btn ghost" id="cancelBtn" onclick="srvCancel()" style="display:none">⏹ 서버 작업 중단</button>
+<label class="row" style="margin:10px 0 0;font-size:14px;color:#eee"><input type="checkbox" id="loopMode" style="width:18px"> 연속 작업 (버그 찾기 → 수정 반복)</label>
+<label class="row" style="margin:8px 0 0;font-size:14px;color:#eee"><input type="checkbox" id="autoTest" style="width:18px" checked onchange="localStorage.setItem('nv_autotest',this.checked?'1':'0')"> 만든 HTML 실행해 보고 에러 자동 수정</label>
+<button class="btn ghost" id="resumeBtn" onclick="resumeJob()" style="display:none">중단된 작업 이어하기</button>
+<button class="btn ghost" id="cancelBtn" onclick="srvCancel()" style="display:none">서버 작업 중단</button>
 </div>
 
-<div class="progress" id="teamProgress" style="display:none"><div class="row" style="justify-content:space-between"><span id="progText"></span><button class="btn sm ghost" id="cycleBtn" onclick="stopCycle()" style="display:none;white-space:nowrap">⏸ 사이클 정지</button><button class="btn sm stopbtn" id="stopBtn" onclick="srvCancel()" style="display:none">⏹ 중단</button></div><div class="bar"><i id="progBar"></i></div><div class="small" id="progNote" style="margin-top:4px"></div></div>
-<div class="toolbar" id="teamTools" style="display:none"><button class="btn sm" onclick="newRoom()">🆕 새 방</button><button class="btn sm ghost" onclick="collapseAll(true)">모두 접기</button><button class="btn sm ghost" onclick="collapseAll(false)">모두 펴기</button><span class="small">최종만 펼쳐져 있어.</span></div>
+<div class="progress" id="teamProgress" style="display:none"><div class="row" style="justify-content:space-between"><span id="progText"></span><button class="btn sm ghost" id="cycleBtn" onclick="stopCycle()" style="display:none;white-space:nowrap">사이클 정지</button><button class="btn sm stopbtn" id="stopBtn" onclick="srvCancel()" style="display:none">중단</button></div><div class="bar"><i id="progBar"></i></div><div class="small" id="progNote" style="margin-top:4px"></div></div>
+<div class="toolbar" id="teamTools" style="display:none"><button class="btn sm" onclick="newRoom()">새 방</button><button class="btn sm ghost" onclick="collapseAll(true)">모두 접기</button><button class="btn sm ghost" onclick="collapseAll(false)">모두 펴기</button><span class="small">최종만 펼쳐져 있어.</span></div>
 <select id="teamList" onchange="openRoom(this.value)" aria-label="저장된 팀 대화" style="display:none;width:100%;margin-bottom:8px"></select>
 <div id="fileShelf" style="display:none"></div>
 <div id="teamBox"></div>
 
-<details class="card fold" style="margin-top:12px"><summary><b>🤖 에이전트 <span id="agentCount" class="small"></span></b><span class="chev">▾</span></summary>
+<details class="card fold" style="margin-top:12px"><summary><b>에이전트 <span id="agentCount" class="small"></span></b><span class="chev">▾</span></summary>
 <div class="small" style="margin-top:6px">이름 / 모델 / API 키만 정해. 지시문은 기획자가 알아서 써.</div>
 <div id="agents"></div>
 <button class="btn ghost" onclick="addAgent()">+ 에이전트 추가</button>
@@ -167,7 +167,7 @@ pre{white-space:pre-wrap;font-size:12px;background:#000;padding:10px;border-radi
 <div class="card"><div class="stephead"><span class="num">1</span><b>Vercel 프록시 주소</b></div>
 <div class="small">브라우저 → Vercel → NVIDIA. CORS 해결용.</div>
 <input id="vercelUrl" placeholder="https://my-nvidia-proxy.vercel.app" style="margin-top:8px">
-<button class="btn ghost" onclick="testConn()">🔌 연결 테스트</button>
+<button class="btn ghost" onclick="testConn()">연결 테스트</button>
 <div class="small" id="connOut" style="margin-top:8px;overflow-wrap:anywhere;white-space:pre-line"></div></div>
 
 <div class="card"><div class="stephead"><span class="num">2</span><b>API 키</b></div>
@@ -175,9 +175,9 @@ pre{white-space:pre-wrap;font-size:12px;background:#000;padding:10px;border-radi
 <div id="keyList" style="margin-top:10px"></div>
 <div class="small">로그인하면 키는 암호화해서 서버에도 저장돼.</div></div>
 
-<div class="card"><b>🧪 모델 검사</b><div class="small">실제로 답하는 모델만 목록에 남겨.</div><button class="btn ghost" id="modelBtn" onclick="checkModels()">작동 모델 검사</button><div class="small" id="modelOut" style="margin-top:8px;white-space:pre-line"></div></div>
+<div class="card"><b>모델 검사</b><div class="small">실제로 답하는 모델만 목록에 남겨.</div><button class="btn ghost" id="modelBtn" onclick="checkModels()">작동 모델 검사</button><div class="small" id="modelOut" style="margin-top:8px;white-space:pre-line"></div></div>
 
-<div class="card"><div class="stephead"><span class="num">🤗</span><b>HF · 커스텀 모델</b></div>
+<div class="card"><div class="stephead"><span class="num">+</span><b>HF · 커스텀 모델</b></div>
 <div class="small" style="line-height:1.6">OpenAI 호환(<code>/v1/chat/completions</code>) 주소면 다 돼. HF Inference Providers, 또는 HF Space에 띄운 vLLM · Ollama · llama.cpp · TGI 같은 서버. 등록하면 모델 목록에 <b>hf:이름</b>으로 나와서 채팅 · 팀 분업 · 서버 모드에서 똑같이 골라 쓸 수 있어.</div>
 <div class="row" style="margin-top:8px;flex-wrap:wrap;gap:6px"><button class="btn sm ghost" onclick="hfPreset('router')">HF Router</button><button class="btn sm ghost" onclick="hfPreset('space')">HF Space</button><button class="btn sm ghost" onclick="hfPreset('endpoint')">전용 Endpoint</button></div>
 <input id="hfName" placeholder="이름 (영문·숫자·-_.  예: llama70b)" style="margin-top:8px">
@@ -189,18 +189,18 @@ pre{white-space:pre-wrap;font-size:12px;background:#000;padding:10px;border-radi
 <button class="btn" style="margin-top:8px" onclick="addHf()">추가</button>
 <div id="hfList" style="margin-top:10px"></div>
 <details class="fold optbox"><summary><b style="font-size:13px">api/custom.js (프록시용 · 선택)</b><span class="chev">▾</span></summary><pre id="hfProxyCode"></pre><button class="btn ghost" onclick="navigator.clipboard.writeText($('hfProxyCode').textContent);alert('복사됨')">코드 복사</button></details>
-<div style="border-top:1px solid #333;margin-top:14px;padding-top:12px"><b>🧠 브라우저 안에서 돌리기</b> <span class="small" id="gpuState"></span>
+<div style="border-top:1px solid #333;margin-top:14px;padding-top:12px"><b>브라우저 안에서 돌리기</b> <span class="small" id="gpuState"></span>
 <div class="small" style="line-height:1.6;margin-top:4px">서버·토큰 없이 이 기기 GPU(WebGPU)로 돌려. 처음 한 번 모델을 내려받고(수백 MB~수 GB) 그 뒤로는 저장된 걸 써. 작은 모델만 현실적이고, 폰은 느리거나 안 될 수 있어. <b>서버 모드에서는 못 써</b> (채팅 · 이 폰에서 실행하는 팀 분업만).</div>
 <input id="webModel" list="webModels" placeholder="모델 ID (예: Qwen2.5-1.5B-Instruct-q4f16_1-MLC)" style="margin-top:8px">
 <datalist id="webModels"><option value="Qwen2.5-0.5B-Instruct-q4f16_1-MLC"><option value="Qwen2.5-1.5B-Instruct-q4f16_1-MLC"><option value="Qwen2.5-3B-Instruct-q4f16_1-MLC"><option value="Llama-3.2-1B-Instruct-q4f16_1-MLC"><option value="Llama-3.2-3B-Instruct-q4f16_1-MLC"><option value="SmolLM2-1.7B-Instruct-q4f16_1-MLC"><option value="gemma-2-2b-it-q4f16_1-MLC"></datalist>
 <div class="row" style="margin-top:6px;gap:6px;flex-wrap:wrap"><button class="btn sm ghost" onclick="loadWebList()">추천 목록 불러오기</button><button class="btn sm" onclick="addWeb()">추가</button></div>
 <div class="small" id="webListOut" style="margin-top:6px"></div>
-<div style="border-top:1px dashed #333;margin-top:12px;padding-top:10px"><b>📂 내 파일(.gguf) 돌리기</b>
+<div style="border-top:1px dashed #333;margin-top:12px;padding-top:10px"><b>내 파일(.gguf) 돌리기</b>
 <div class="small" style="line-height:1.6;margin-top:4px">이 기기에 있는 GGUF 모델 파일을 골라서 브라우저 안에서 바로 돌려(wllama · llama.cpp). 인터넷 다운로드 없이 파일 그대로 쓰고, WebGPU가 되면 GPU를, 아니면 CPU를 써. Q4 양자화 1~3B 정도가 현실적이고 폰은 1B 이하가 안전해. 파일은 새로고침하면 다시 골라야 해.</div>
 <input type="file" id="ggufFile" hidden onchange="onGguf(this)">
-<button class="btn sm" style="margin-top:8px" onclick="pickGguf(-1)">📂 .gguf 파일 고르기</button>
+<button class="btn sm" style="margin-top:8px" onclick="pickGguf(-1)">.gguf 파일 고르기</button>
 <div class="small" id="ggufOut" style="margin-top:6px;white-space:pre-line"></div></div></div>
-<div class="small" style="margin-top:10px">⚠️ 토큰은 이 기기 저장소에 저장돼(키와 같은 방식). 서버 모드를 쓰면 작업 동안 서버에도 전달돼.</div></div>
+<div class="small" style="margin-top:10px">주의: 토큰은 이 기기 저장소에 저장돼(키와 같은 방식). 서버 모드를 쓰면 작업 동안 서버에도 전달돼.</div></div>
 
 <div class="card"><div class="stephead"><span class="num">3</span><b>Vercel 코드</b></div>
 <div class="small">배포할 때 필요한 파일이야. 한 번만 하면 돼.</div>
@@ -208,18 +208,18 @@ pre{white-space:pre-wrap;font-size:12px;background:#000;padding:10px;border-radi
 </div>
 <div class="card"><div class="stephead"><span class="num">4</span><b>서버 모드 (선택)</b></div>
 <div class="small">앱을 꺼도 서버가 작업을 끝까지 돌려. 한 번만 준비하면 돼.</div>
-<div class="small" style="margin-top:8px;line-height:1.7">① Vercel 프로젝트 → Storage → <b>Upstash Redis</b>(무료) 만들고 프로젝트에 Connect<br>② 아래 파일 7개를(이미 있으면 덮어쓰기) GitHub 저장소에 추가 (경로 그대로)<br>③ 재배포 후 1번의 🔌 연결 테스트에서 "서버 모드 준비 완료"가 뜨면 끝</div>
+<div class="small" style="margin-top:8px;line-height:1.7">① Vercel 프로젝트 → Storage → <b>Upstash Redis</b>(무료) 만들고 프로젝트에 Connect<br>② 아래 파일 7개를(이미 있으면 덮어쓰기) GitHub 저장소에 추가 (경로 그대로)<br>③ 재배포 후 1번의 연결 테스트에서 "서버 모드 준비 완료"가 뜨면 끝</div>
 <div id="srvFiles"></div></div>
 </section>
 </main>
 
-<div id="teamComposer" style="display:none"><div class="att" id="att-mission"></div><div class="wrap"><button class="clip" onclick="$('file-mission').click()" aria-label="파일 첨부">📎</button><input type="file" id="file-mission" multiple hidden onchange="addAtt('mission',this)"><button class="newbtn" onclick="newRoom()" aria-label="새 방" title="새 방">🆕</button><textarea id="mission" rows="1" placeholder="미션을 입력해…" oninput="autoGrow(this)"></textarea><button onclick="runTeam()" aria-label="팀 실행">▶</button></div></div>
-<div id="composer"><div class="att" id="att-q"></div><div class="wrap"><button class="clip" onclick="$('file-q').click()" aria-label="파일 첨부">📎</button><input type="file" id="file-q" multiple hidden onchange="addAtt('q',this)"><textarea id="q" rows="1" placeholder="질문을 입력해... (Shift+Enter 줄바꿈)" onkeydown="qKey(event)" oninput="autoGrow(this)"></textarea><button onclick="send()" aria-label="보내기">↑</button></div></div>
+<div id="teamComposer" style="display:none"><div class="att" id="att-mission"></div><div class="wrap"><button class="clip" onclick="$('file-mission').click()" aria-label="파일 첨부"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5l-8.6 8.6a5 5 0 0 1-7-7l8.8-8.8a3.3 3.3 0 0 1 4.7 4.7l-8.9 8.9a1.7 1.7 0 0 1-2.4-2.4l8.2-8.2"/></svg></button><input type="file" id="file-mission" multiple hidden onchange="addAtt('mission',this)"><button class="newbtn" onclick="newRoom()" aria-label="새 방" title="새 방"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button><textarea id="mission" rows="1" placeholder="미션을 입력해…" oninput="autoGrow(this)"></textarea><button onclick="runTeam()" aria-label="팀 실행"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5l12 7.5-12 7.5z"/></svg></button></div></div>
+<div id="composer"><div class="att" id="att-q"></div><div class="wrap"><button class="clip" onclick="$('file-q').click()" aria-label="파일 첨부"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5l-8.6 8.6a5 5 0 0 1-7-7l8.8-8.8a3.3 3.3 0 0 1 4.7 4.7l-8.9 8.9a1.7 1.7 0 0 1-2.4-2.4l8.2-8.2"/></svg></button><input type="file" id="file-q" multiple hidden onchange="addAtt('q',this)"><textarea id="q" rows="1" placeholder="질문을 입력해... (Shift+Enter 줄바꿈)" onkeydown="qKey(event)" oninput="autoGrow(this)"></textarea><button onclick="send()" aria-label="보내기">↑</button></div></div>
 
 <nav class="tabbar">
-<button data-tab="chat" class="on" onclick="show('chat')"><i>💬</i>채팅</button>
-<button data-tab="team" onclick="show('team')"><i>👥</i>팀 분업</button>
-<button data-tab="set" onclick="show('set')"><i>⚙️</i>설정</button>
+<button data-tab="chat" class="on" onclick="show('chat')"><i><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.5 7.2L4 20l1.1-4.2A8 8 0 1 1 21 12z"/></svg></i>채팅</button>
+<button data-tab="team" onclick="show('team')"><i><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><circle cx="17" cy="9" r="2.4"/><path d="M17 14.5c2.3 0 4 1.8 4 4.5"/></svg></i>팀 분업</button>
+<button data-tab="set" onclick="show('set')"><i><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg></i>설정</button>
 </nav>
 
 <script>
@@ -261,20 +261,20 @@ function parseFiles(text,base){
     if(ed){
       const name=ed[1].trim(), prev=files.find(f=>f.name===name)||(base||[]).find(f=>f.name===name);
       const r=prev?applyEdits(prev.content,content):{ok:0,bad:1};
-      if(r.ok){ upsertLocal(files,{name,content:r.content}); out.push('✂️ '+name+' '+r.ok+'곳 수정'); }
-      if(r.bad) out.push('⚠️ '+name+' 수정 '+r.bad+'곳은 원본과 안 맞아 적용 못 했어. 다음엔 전체 파일을 출력해야 해.');
+      if(r.ok){ upsertLocal(files,{name,content:r.content}); out.push(''+name+' '+r.ok+'곳 수정'); }
+      if(r.bad) out.push('주의: '+name+' 수정 '+r.bad+'곳은 원본과 안 맞아 적용 못 했어. 다음엔 전체 파일을 출력해야 해.');
       i=j; continue;
     }
     const f=info.match(/^file:\s*(.+)$/i)||info.match(/([\w가-힣.\/-]+\.(?:html?|css|js|py|md|txt|json|csv|svg))$/i);
     let name=f?f[1].trim():'';
     if(!name&&/<!doctype html|<html[\s>]/i.test(content.slice(0,500))) name='index.html';
-    if(name){ files.push({name,content,cut:j>=lines.length}); out.push('📎 파일 생성됨: '+name+(j>=lines.length?' (⚠️ 끝이 잘렸을 수 있어)':'')); }
+    if(name){ files.push({name,content,cut:j>=lines.length}); out.push('파일 생성됨: '+name+(j>=lines.length?' (주의: 끝이 잘렸을 수 있어)':'')); }
     else out.push(...lines.slice(i,j+1));
     i=j;
   }
   let clean=out.join('\n');
   if(!files.some(f=>/\.html?$/i.test(f.name))){
-    clean=clean.replace(/<!doctype html[\s\S]*<\/html>/i,c=>{ files.push({name:'index.html',content:c}); return '📎 파일 생성됨: index.html'; });
+    clean=clean.replace(/<!doctype html[\s\S]*<\/html>/i,c=>{ files.push({name:'index.html',content:c}); return '파일 생성됨: index.html'; });
   }
   return {clean,files};
 }
@@ -288,7 +288,7 @@ function teamInput(mission,pt,results,files,next){
   let s='[미션]\n'+mission+'\n\n[기획자가 너에게 맡긴 일]\n'+(pt.prompt||pt.task||'역할대로');
   if(pt.files&&pt.files.length) s+='\n꼭 만들 파일: '+pt.files.join(', ');
   const last=results[results.length-1];
-  if(last) s+='\n\n[📨 '+last.name+'이(가) 너에게 넘긴 것 - 반드시 이걸 토대로 작업해]\n'+(last.handoff||last.out.slice(0,3000));
+  if(last) s+='\n\n['+last.name+'이(가) 너에게 넘긴 것 - 반드시 이걸 토대로 작업해]\n'+(last.handoff||last.out.slice(0,3000));
   if(results.length) s+='\n\n[앞 팀원들 작업 결과]\n'+results.map(r=>'## '+r.name+'\n'+r.out.slice(0,6000)).join('\n\n');
   if(files.length) s+='\n\n[현재 파일 - 고칠 땐 전체를 다시 쓰지 말고 바뀌는 부분만 아래 [수정 형식]으로]\n'+files.map(f=>'```file:'+f.name+'\n'+f.content+'\n```').join('\n\n');
   s+='\n\n[규칙]\n- 앞에서 이미 한 건 반복하지 말고 이어서 발전시켜.\n- 파일이 필요하면 아래 형식으로, "..."나 "생략" 없이 전체를 출력해.\n```file:index.html\n파일 전체 내용\n```';
@@ -323,7 +323,7 @@ function paintNote(){ return agents.some(a=>a.name==='화가')?'\n\n(그림이 �
 let sending=false;
 /* 파일 첨부 (글자 파일만, 합쳐서 20만 자까지) */
 const att={q:[],mission:[]};
-function drawAtt(k){ $('att-'+k).innerHTML=att[k].map((f,i)=>`<span onclick="att.${k}.splice(${i},1);drawAtt('${k}')">📄 ${esc(f.name)} ✕</span>`).join(''); }
+function drawAtt(k){ $('att-'+k).innerHTML=att[k].map((f,i)=>`<span onclick="att.${k}.splice(${i},1);drawAtt('${k}')">${esc(f.name)} ✕</span>`).join(''); }
 async function addAtt(k,input){
  for(const f of [...input.files]){
   if(f.size>600000){ alert(f.name+': 파일이 너무 커'); continue; }
@@ -365,7 +365,7 @@ function render(){
  if(cm&&MODELS.includes(cm)) $('chatModel').value=cm;
  $('chatKey').innerHTML=keys.length?keys.map((k,i)=>`<option value="${i}">${esc(k.name||('키 '+(i+1)))}</option>`).join(''):'<option value="">키 없음</option>';
  if(ck!==''&&keys[Number(ck)]) $('chatKey').value=ck;
- $('keyCount').textContent=(vercelUrl&&keys.length)?`🟢 키 ${keys.length}개`:'🔴 설정 필요';
+ $('keyCount').textContent=(vercelUrl&&keys.length)?`키 ${keys.length}개`:'설정 필요';
  const miss=[]; if(!vercelUrl) miss.push('Vercel 주소'); if(!keys.length) miss.push('API 키');
  $('setupBanner').style.display=miss.length?'flex':'none';
  $('setupMiss').textContent=miss.join(' · ')+'을(를) 먼저 설정해줘';
@@ -401,15 +401,15 @@ function delAgent(i){openAgents.clear();agents.splice(i,1);save();}
 $('vercelUrl').addEventListener('change',e=>{vercelUrl=e.target.value.trim().replace(/\/$/,'');save();});
 async function testConn(){
  const out=$('connOut'); const base=vercelUrl.replace(/\/$/,'');
- if(!base){out.textContent='❌ Vercel 주소부터 입력해';return;}
+ if(!base){out.textContent='오류: Vercel 주소부터 입력해';return;}
  const key=keys[0]?.value||'';
  out.textContent='확인 중…';
  try{
   const r=await fetch(base+'/api/nvidia?path=/v1/models',{headers:key?{Authorization:'Bearer '+key}:{}});
   const t=await r.text();
-  out.textContent=r.ok?'✅ 연결 성공 (HTTP '+r.status+')':'❌ HTTP '+r.status+' '+t.slice(0,200);
-  try{ const h=await fetch(base+'/api/job?id=health'); const hj=await h.json(); out.textContent+=hj.redis?'\n☁️ 서버 모드 준비 완료'+(hj.ver>=6?' (연속 작업 지원)':' ⚠️ 서버 코드가 옛 버전이야 — _lib.js/start.js/run.js/job.js 덮어써줘 (Fluid Compute도 ON)'):'\n⚠️ 서버 모드: Redis 연결 필요 ('+(hj.error||'')+')'; }catch(e){ out.textContent+='\n⚠️ 서버 모드 코드 없음 (설정 4번 배포 필요)'; }
- }catch(e){ out.textContent='❌ '+e.message+' — 주소 / 배포 상태 / Vercel Authentication 끄기 확인'; }
+  out.textContent=r.ok?'연결 성공 (HTTP '+r.status+')':'오류: HTTP '+r.status+' '+t.slice(0,200);
+  try{ const h=await fetch(base+'/api/job?id=health'); const hj=await h.json(); out.textContent+=hj.redis?'\n서버 모드 준비 완료'+(hj.ver>=6?' (연속 작업 지원)':' 주의: 서버 코드가 옛 버전이야 — _lib.js/start.js/run.js/job.js 덮어써줘 (Fluid Compute도 ON)'):'\n주의: 서버 모드: Redis 연결 필요 ('+(hj.error||'')+')'; }catch(e){ out.textContent+='\n주의: 서버 모드 코드 없음 (설정 4번 배포 필요)'; }
+ }catch(e){ out.textContent='오류: '+e.message+' — 주소 / 배포 상태 / Vercel Authentication 끄기 확인'; }
 }
 
 async function call(model,keyIdx,messages){
@@ -449,17 +449,17 @@ function agentCall(a,content,persona){ return call(a.model,a.keyIdx||0,[{role:'s
 /* 실제로 답하는 모델만 남긴다 */
 async function checkModels(){
  const base=(vercelUrl||'').replace(/\/$/,''), out=$('modelOut'), btn=$('modelBtn');
- if(!base||!keys.length){ out.textContent='❌ Vercel 주소와 API 키를 먼저 넣어줘'; return; }
+ if(!base||!keys.length){ out.textContent='오류: Vercel 주소와 API 키를 먼저 넣어줘'; return; }
  btn.disabled=true; const ok=[], lines=[];
  for(const m of ALL_MODELS){
-  out.textContent=lines.concat('⏳ '+shortModel(m)+' 검사 중…').join('\n');
+  out.textContent=lines.concat(''+shortModel(m)+' 검사 중…').join('\n');
   try{
    const r=await fetch(base+'/api/nvidia?path=/v1/chat/completions',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+keys[0].value},body:JSON.stringify({model:m,messages:[{role:'user',content:'hi'}],max_tokens:16,stream:false}),signal:AbortSignal.timeout(60000)});
-   if(r.status===401){ out.textContent='❌ API 키가 잘못됐어 (401)'; btn.disabled=false; return; }
+   if(r.status===401){ out.textContent='오류: API 키가 잘못됐어 (401)'; btn.disabled=false; return; }
    const good=r.ok&&!!(await r.json()).choices;
    if(good) ok.push(m);
-   lines.push((good?'✅ ':r.status===429?'⏳ 요청 제한 ':'❌ '+r.status+' ')+shortModel(m));
-  }catch(e){ lines.push('❌ 응답 없음 '+shortModel(m)); }
+   lines.push((good?'':r.status===429?'요청 제한 ':'오류: '+r.status+' ')+shortModel(m));
+  }catch(e){ lines.push('오류: 응답 없음 '+shortModel(m)); }
  }
  if(ok.length){ localStorage.setItem('nv_models',JSON.stringify(ok)); MODELS=ok.slice(); syncCustom(); fixModels(); save(); lines.push('\n작동하는 '+ok.length+'개만 목록에 남겼어.'); }
  else lines.push('\n답한 모델이 없어서 목록은 그대로 뒀어.');
@@ -579,10 +579,10 @@ function getImage(name,prompt){
 }
 function imageCard(name,prompt){
  const el=document.createElement('div'); el.className='imgcard'; el.style.cssText='margin-top:8px';
- const draw=()=>{ el.innerHTML='<div class="small">🎨 '+esc(name)+' 그리는 중…</div>';
-  getImage(name,prompt).then(url=>{ el.innerHTML='<img alt="'+esc(name)+'" style="max-width:100%;border-radius:12px;display:block"><button class="btn sm ghost">⬇ '+esc(name)+' 받기</button>';
+ const draw=()=>{ el.innerHTML='<div class="small">'+esc(name)+' 그리는 중…</div>';
+  getImage(name,prompt).then(url=>{ el.innerHTML='<img alt="'+esc(name)+'" style="max-width:100%;border-radius:12px;display:block"><button class="btn sm ghost">'+esc(name)+' 받기</button>';
    el.querySelector('img').src=url; el.querySelector('button').onclick=e=>{ e.stopPropagation(); const a=document.createElement('a'); a.href=url; a.download=name; document.body.appendChild(a); a.click(); a.remove(); };
-  },e=>{ el.innerHTML='<div class="small">❌ '+esc(name)+': '+esc(e.message)+'</div><button class="btn sm ghost">다시 그리기</button>'; el.querySelector('button').onclick=ev=>{ ev.stopPropagation(); draw(); }; });
+  },e=>{ el.innerHTML='<div class="small">오류: '+esc(name)+': '+esc(e.message)+'</div><button class="btn sm ghost">다시 그리기</button>'; el.querySelector('button').onclick=ev=>{ ev.stopPropagation(); draw(); }; });
  };
  draw(); return el;
 }
@@ -592,7 +592,7 @@ function recentImages(msgs){ const m=new Map(); msgs.filter(x=>x.role==='assista
 function teamImages(){ try{ return JSON.parse(localStorage.getItem('nv_teamimg')||'[]'); }catch(e){ return []; } }
 function rememberImages(tags){ let l=teamImages(); tags.forEach(t=>{ l=l.filter(x=>x.name!==t.name); l.push(t); }); try{ localStorage.setItem('nv_teamimg',JSON.stringify(l.slice(-3))); }catch(e){} }
 function splitImages(text){
- const tags=[]; const clean=String(text||'').replace(IMG_RE,(m,n,p)=>{ const name=n.replace(/^.*\//,''); tags.push({name,prompt:p}); return '🖼️ '+name; });
+ const tags=[]; const clean=String(text||'').replace(IMG_RE,(m,n,p)=>{ const name=n.replace(/^.*\//,''); tags.push({name,prompt:p}); return ''+name; });
  return {clean,tags};
 }
 /* HTML 안의 그림 파일명을 실제 그림으로 바꿔 넣는다 */
@@ -606,25 +606,25 @@ async function inlineImages(html){
 function fileCardEl(f,inChat){
   const el=document.createElement('div'); el.className='filecard';
   const html=/\.html?$/i.test(f.name);
-  el.innerHTML=`<div style="min-width:0"><b>${html?'🌐':'📄'} ${esc(f.name)}</b><div class="small">${f.content.length}자${f.cut?' · ⚠️ 잘렸을 수 있음':''}</div></div><div class="row">${html?'<button class="btn sm ghost pv">보기</button>':''}<button class="filedl">⬇ 받기</button></div>`;
+  el.innerHTML=`<div style="min-width:0"><b>${esc(f.name)}</b><div class="small">${f.content.length}자${f.cut?' · 주의: 잘렸을 수 있음':''}</div></div><div class="row">${html?'<button class="btn sm ghost pv">보기</button>':''}<button class="filedl">받기</button></div>`;
   el.querySelector('.filedl').onclick=async()=>downloadFile(f.name,html?await inlineImages(f.content):f.content);
   if(html) el.querySelector('.pv').onclick=()=>previewFile(f);
-  if(!inChat&&(versions()[f.name]||[]).length){ const v=document.createElement('button'); v.className='btn sm ghost'; v.textContent='🕘'; v.setAttribute('aria-label','이전 버전'); v.onclick=()=>showVersions(f.name); el.querySelector('.row').prepend(v); }
+  if(!inChat&&(versions()[f.name]||[]).length){ const v=document.createElement('button'); v.className='btn sm ghost'; v.textContent='↺'; v.setAttribute('aria-label','이전 버전'); v.onclick=()=>showVersions(f.name); el.querySelector('.row').prepend(v); }
   return el;
 }
-function handoffEl(from,to,text,color){ const el=talkEl(from+' → '+to,color,'📨 '+to+'에게 전달\n'+text,false); el.querySelector('.avatar').textContent='📨'; return el; }
+function handoffEl(from,to,text,color){ const el=talkEl(from+' → '+to,color,''+to+'에게 전달\n'+text,false); el.querySelector('.avatar').textContent='→'; return el; }
 function renderShelf(){
   const shelf=$('fileShelf'); if(!shelf) return;
   const all=(job&&job.files&&job.files.length)?job.files:srvFiles;
   if(!all.length){ shelf.style.display='none'; shelf.innerHTML=''; return; }
   shelf.style.display='block'; shelf.className='fileshelf';
-  shelf.innerHTML=`<b>📁 만든 파일 ${all.length}개</b><div class="small">여기서 한 번에 받을 수 있어. 파일은 이 브라우저에만 있어.</div>`;
+  shelf.innerHTML=`<b>만든 파일 ${all.length}개</b><div class="small">여기서 한 번에 받을 수 있어. 파일은 이 브라우저에만 있어.</div>`;
   all.forEach(f=>shelf.appendChild(fileCardEl(f)));
 }
 function talkEl(name,color,text,isFinal){
  if(String(name).includes('→')){ logTalk({name,color,text,final:false}); return talkElBase(name,color,text,isFinal); }
  const s=splitImages(text);
- if(!s.tags.length&&name==='화가'&&!/^(❌|⏸|📎)/.test(text)&&text.trim()) s.tags.push({name:'art-'+Date.now()%100000+'.jpg',prompt:text.slice(0,1500)});
+ if(!s.tags.length&&name==='화가'&&!/^(오류:|주의:|파일 생성됨|네트워크가 끊겼|❌|⏸|📎)/.test(text)&&text.trim()) s.tags.push({name:'art-'+Date.now()%100000+'.jpg',prompt:text.slice(0,1500)});
  if(!isFinal) rememberImages(s.tags);
  logTalk({name,color,text,final:!!isFinal});
  const el=talkElBase(name,color,s.clean,isFinal);
@@ -651,7 +651,7 @@ function saveChats(){
 const curChat=()=>chats.find(c=>c.id===chatId);
 function msgEl(m){
  const d=document.createElement('div');
- if(m.role==='user'){ d.className='msg user'; d.textContent=m.content+(m.files||[]).map(f=>'\n📎 '+f.name).join(''); return d; }
+ if(m.role==='user'){ d.className='msg user'; d.textContent=m.content+(m.files||[]).map(f=>'\n'+f.name).join(''); return d; }
  const pf=parseFiles(m.content), s=splitImages(pf.clean); d.className='msg ai'; d.textContent=s.clean; pf.files.forEach(f=>d.appendChild(fileCardEl(f,true))); s.tags.forEach(t=>d.appendChild(imageCard(t.name,t.prompt))); return d;
 }
 function renderChat(){
@@ -659,7 +659,7 @@ function renderChat(){
  (c?c.msgs:[]).forEach(m=>box.appendChild(msgEl(m)));
  if(c&&c.busy){ const t=document.createElement('div'); t.className='msg ai'; t.textContent='생각 중...'; box.appendChild(t); }
  $('chatEmpty').style.display=c&&c.msgs.length?'none':'block';
- $('chatList').innerHTML='<option value="">'+(chats.length?'✨ 새 대화':'저장된 대화 없음')+'</option>'+chats.slice().reverse().map(x=>`<option value="${x.id}" ${x.id===chatId?'selected':''}>${esc(x.title)}</option>`).join('');
+ $('chatList').innerHTML='<option value="">'+(chats.length?'새 대화':'저장된 대화 없음')+'</option>'+chats.slice().reverse().map(x=>`<option value="${x.id}" ${x.id===chatId?'selected':''}>${esc(x.title)}</option>`).join('');
 }
 function openChat(id){ chatId=id; saveChats(); renderChat(); scrollChat(); }
 function newChat(){ openChat(''); }
@@ -677,7 +677,7 @@ async function send(){
  try{ const out=await call($('chatModel').value,Number($('chatKey').value||0),[{role:'system',content:sys},...c.msgs.slice(-12).map(m=>({role:m.role,content:withFiles(m)}))]); c.msgs.push({role:'assistant',content:out}); }
  catch(e){ error=e.message; c.msgs.pop(); att.q=files; drawAtt('q'); inp.value=q; autoGrow(inp); }
  delete c.busy; sending=false; saveChats(); renderChat();
- if(error&&chatId===c.id){ const d=document.createElement('div'); d.className='msg ai err'; d.textContent='❌ '+error; $('chatBox').appendChild(d); }
+ if(error&&chatId===c.id){ const d=document.createElement('div'); d.className='msg ai err'; d.textContent='오류: '+error; $('chatBox').appendChild(d); }
  scrollChat();
 }
 chats.forEach(c=>delete c.busy);
@@ -686,12 +686,12 @@ async function runOne(i){
  const m=$('mission').value.trim()||prompt('이 에이전트에게 시킬 일');
  if(!m) return; const a=agents[i];
  const box=$('teamBox');
- if(!box.querySelector('.groupchat')){ const h=document.createElement('div'); h.className='groupchat'; h.innerHTML=`<div class="grouphead"><div><b>💬 NVIDIA 팀 단톡방</b></div></div><div id="talkArea"></div>`; box.appendChild(h); $('teamTools').style.display='flex'; }
+ if(!box.querySelector('.groupchat')){ const h=document.createElement('div'); h.className='groupchat'; h.innerHTML=`<div class="grouphead"><div><b>NVIDIA 팀 단톡방</b></div></div><div id="talkArea"></div>`; box.appendChild(h); $('teamTools').style.display='flex'; }
  const area=box.querySelector('#talkArea')||box;
  const typing=talkTypingEl(a.name,a.color,a.name+'이 입력 중'); area.appendChild(typing);
  typing.scrollIntoView({behavior:'smooth',block:'center'});
  try{ const pf=parseFiles(await agentCall(a,m+'\n\n파일이 필요하면 ```file:파일명 블록에 전체 내용을 출력해.')); typing.remove(); const el=talkEl(a.name,a.color,pf.clean,false); pf.files.forEach(f=>el.querySelector('.talkbody').appendChild(fileCardEl(f))); area.appendChild(el); }
- catch(e){ typing.remove(); area.appendChild(talkEl(a.name,a.color,'❌ '+e.message,false)); }
+ catch(e){ typing.remove(); area.appendChild(talkEl(a.name,a.color,'오류: '+e.message,false)); }
 }
 /* 기획자가 배정 */
 function parsePlan(text, availableNames){
@@ -706,10 +706,10 @@ function parsePlan(text, availableNames){
  }catch(e){ return null; }
 }
 function planText(plan){
- let t='📌 기획자 지시\n';
+ let t='기획자 지시\n';
  if(plan.reason) t+='판단: '+plan.reason+'\n\n';
- plan.tasks.forEach((x,i)=>{ t+=`${i+1}. ${x.agent} → ${x.task}\n   어떻게: ${x.how||'역할대로'}\n`+(x.need?`   필요한 것: ${x.need}\n`:'' )+(x.files&&x.files.length?`   📁 만들 파일: ${x.files.join(', ')}\n`:'' ); });
- if(plan.skip.length) t+='\n⏭️ 안 부름: '+plan.skip.join(', ')+' (필요 없어서 제외)';
+ plan.tasks.forEach((x,i)=>{ t+=`${i+1}. ${x.agent} → ${x.task}\n   어떻게: ${x.how||'역할대로'}\n`+(x.need?`   필요한 것: ${x.need}\n`:'' )+(x.files&&x.files.length?`   만들 파일: ${x.files.join(', ')}\n`:'' ); });
+ if(plan.skip.length) t+='\n안 부름: '+plan.skip.join(', ')+' (필요 없어서 제외)';
  return t;
 }
 function setProg(){
@@ -721,7 +721,7 @@ function setProg(){
 /* 이어서 명령: 지난 결과와 파일을 다음 작업에 넘긴다 */
 function getRoom(){ try{ return JSON.parse(localStorage.getItem('nv_room')||'null'); }catch(e){ return null; } }
 function saveRoom(text,final,files){ const r=getRoom()||{mission:text}; r.last=text||r.last; r.final=String(final||'').slice(0,4000); r.files=files||[]; try{ localStorage.setItem('nv_room',JSON.stringify(r)); }catch(e){} roomHint(); }
-function roomHint(){ $('mission').placeholder=getRoom()?'이어서 시킬 일… (새 주제는 🆕)':'미션을 입력해…'; }
+function roomHint(){ $('mission').placeholder=getRoom()?'이어서 시킬 일… (새 주제는 )':'미션을 입력해…'; }
 function followMission(text,room){ return '[후속 지시] '+text+'\n\n(이어서 하는 작업이야. 원래 미션: '+String(room.mission).slice(0,500)+(room.files.length?' / 현재 파일: '+room.files.map(f=>f.name).join(', ')+' - 고칠 땐 기존 파일을 수정해':'')+')'+imgNote(teamImages()); }
 function prevText(room){ return '원래 미션: '+String(room.mission).slice(0,500)+'\n직전 지시: '+String(room.last).slice(0,500)+'\n직전 결과:\n'+room.final; }
 function myBubble(text){ logTalk({me:true,text}); const me=document.createElement('div'); me.className='talk me'; me.innerHTML='<div class="talkbody"><div class="bubble">'+esc(text)+'</div><div class="talktime" style="text-align:right">나</div></div>'; return me; }
@@ -731,7 +731,7 @@ function cycleTask(n, fix) {
     ? { prompt: '사이클 ' + n + ' 수정: 검토자가 넘긴 버그를 전부 고쳐. 멀쩡한 기능은 지우지 마. 파일은 바뀌는 부분만 [수정 형식]으로 출력하고, 뭘 고쳤는지 짧게 적어.' }
     : { prompt: '사이클 ' + n + ' 검토: 현재 파일과 결과에서 실제 버그와 오류를 찾아 원인과 고칠 방법을 목록으로 적어. 이미 고친 건 반복하지 마. 버그가 없으면 가장 필요한 개선 1~3개를 골라. 코드 파일 전체는 출력하지 마.' };
 }
-function cycleUI(show,stopping){ const b=$('cycleBtn'); b.style.display=show?'inline-block':'none'; b.disabled=!!stopping; b.textContent=stopping?'이번 사이클 후 결산':'⏸ 사이클 정지'; }
+function cycleUI(show,stopping){ const b=$('cycleBtn'); b.style.display=show?'inline-block':'none'; b.disabled=!!stopping; b.textContent=stopping?'이번 사이클 후 결산':'사이클 정지'; }
 async function stopCycle(){
  cycleUI(true,true);
  if(srvId){ try{ const r=await fetch(srvBase()+'/api/job?id='+srvId+'&stop=1',{method:'POST'}); if(!r.ok) throw 0; }catch(e){ cycleUI(true,false); alert('정지 요청이 안 갔어. 다시 눌러줘'); } }
@@ -758,11 +758,11 @@ async function runTeam(isAuto){
  const planner=agents.find(a=>a.name==='기획자')||agents[0];
  const members=agents.filter(a=>a.name!=='기획자'&&a.name!=='요약가');
  const head=document.createElement('div'); head.className='groupchat';
- head.innerHTML=`<div class="grouphead"><div><b>💬 NVIDIA 팀 단톡방</b><div class="members">${agents.map(a=>`<span class="member">${esc(a.name)}</span>`).join('')}</div></div><span class="small">${agents.length}명</span></div>`;
+ head.innerHTML=`<div class="grouphead"><div><b>NVIDIA 팀 단톡방</b><div class="members">${agents.map(a=>`<span class="member">${esc(a.name)}</span>`).join('')}</div></div><span class="small">${agents.length}명</span></div>`;
  let chatArea=room&&$('talkArea');
  if(!chatArea){ box.innerHTML=''; box.appendChild(head); chatArea=document.createElement('div'); chatArea.id='talkArea'; head.appendChild(chatArea); }
  $('teamTools').style.display='flex';
- const me=myBubble(text+tk.added.map(f=>'\n📎 '+f.name).join('')); chatArea.appendChild(me);
+ const me=myBubble(text+tk.added.map(f=>'\n'+f.name).join('')); chatArea.appendChild(me);
  me.scrollIntoView({behavior:'smooth',block:'start'});
  const typing=talkTypingEl(planner.name,planner.color,'기획자가 배정 중');
  chatArea.appendChild(typing);
@@ -788,7 +788,7 @@ async function runJob(box){
  const planTasks = job.planTasks || agents.filter(a=>a.name!=='기획자'&&a.name!=='요약가').map(a=>({agent:a.name,task:a.role}));
  const sum=agents.find(a=>a.name==='요약가')||agents[agents.length-1];
  job.files=job.files||[];
- const offline=(e,who)=>{ if(!/^네트워크 실패/.test(e.message)) return false; box.appendChild(talkEl(who.name,who.color,'⏸ 네트워크가 끊겼어. 연결되면 ⏯ 이어하기를 눌러줘.',true)); pauseJob(); return true; };
+ const offline=(e,who)=>{ if(!/^네트워크 실패/.test(e.message)) return false; box.appendChild(talkEl(who.name,who.color,'네트워크가 끊겼어. 연결되면 이어하기를 눌러줘.',true)); pauseJob(); return true; };
  const addFiles=(el,files)=>{ files.forEach(f=>{ upsertFile(job.files,f); el.querySelector('.talkbody').appendChild(fileCardEl(f)); }); renderShelf(); };
  setProg();
  for(let idx=job.done; idx<planTasks.length; idx++){
@@ -803,14 +803,14 @@ async function runJob(box){
    const tel=talkEl(a.name,a.color,pf.clean,false); box.appendChild(tel); addFiles(tel,pf.files);
    if(seq&&sp.handoff) box.appendChild(handoffEl(a.name,next||sum.name,sp.handoff,a.color));
    job.results.push({name:a.name,out:pf.clean,handoff:sp.handoff});
-  }catch(e){ typing.remove(); if(offline(e,a)) return; box.appendChild(talkEl(a.name,a.color,'❌ '+e.message,false)); job.results.push({name:a.name,out:'실패: '+e.message}); }
+  }catch(e){ typing.remove(); if(offline(e,a)) return; box.appendChild(talkEl(a.name,a.color,'오류: '+e.message,false)); job.results.push({name:a.name,out:'실패: '+e.message}); }
   job.done=idx+1; saveJob(); setProg();
  }
  if(wantsHtml(job.mission)&&!job.files.some(f=>/\.html?$/i.test(f.name))){
   const dev=agents.find(a=>a.name==='개발자')||sum;
   const t=talkTypingEl(dev.name,dev.color,'HTML 파일 만드는 중'); box.appendChild(t);
   try{ const pf=parseFiles(await agentCall(dev,finalInput(job.mission,job.results,[])+'\n\n'+HTML_ASK)); t.remove(); const el=talkEl(dev.name,dev.color,pf.clean,false); box.appendChild(el); addFiles(el,pf.files); }
-  catch(e){ t.remove(); if(offline(e,dev)) return; box.appendChild(talkEl(dev.name,dev.color,'❌ '+e.message,false)); }
+  catch(e){ t.remove(); if(offline(e,dev)) return; box.appendChild(talkEl(dev.name,dev.color,'오류: '+e.message,false)); }
  }
  if(job.loop){
   const by=n=>agents.find(a=>a.name===n)||agents.find(a=>a.name!=='기획자'&&a.name!=='요약가')||sum;
@@ -819,34 +819,34 @@ async function runJob(box){
   while(job.fix||(!job.stop&&job.cycle<MAX_CYCLE&&fails<3)){
    if(!job.fix) job.cycle++;
    const a=job.fix?fixer:reviewer, other=job.fix?reviewer:fixer, label='사이클 '+job.cycle+(job.fix?' · 수정':' · 버그 찾기');
-   $('progText').textContent='🔁 '+label;
+   $('progText').textContent=''+label;
    const t=talkTypingEl(a.name,a.color,label+' 중'); box.appendChild(t);
    try{
     const task=cycleTask(job.cycle,job.fix);
     if(!job.fix){ const errs=await testFiles(job.files); if(errs) task.prompt+='\n\n[실제로 실행해 보니 난 에러 - 이것부터 분석해]\n'+errs; }
     const sp=splitHandoff(await agentCall(a,teamInput(job.mission,task,job.results.slice(-4),job.files,other.name)));
     const pf=parseFiles(sp.body,job.files); t.remove();
-    const el=talkEl(a.name,a.color,'🔁 '+label+'\n'+pf.clean,false); box.appendChild(el);
+    const el=talkEl(a.name,a.color,''+label+'\n'+pf.clean,false); box.appendChild(el);
     addFiles(el,pf.files.filter(f=>!f.cut||!job.files.some(x=>x.name===f.name)));
     if(sp.handoff) box.appendChild(handoffEl(a.name,other.name,sp.handoff,a.color));
     job.results.push({name:a.name,out:pf.clean,handoff:sp.handoff}); fails=0;
-   }catch(e){ t.remove(); if(offline(e,a)){ if(!job.fix) job.cycle--; saveJob(); return; } box.appendChild(talkEl(a.name,a.color,'❌ '+e.message,false)); fails++; await sleep(10000); }
+   }catch(e){ t.remove(); if(offline(e,a)){ if(!job.fix) job.cycle--; saveJob(); return; } box.appendChild(talkEl(a.name,a.color,'오류: '+e.message,false)); fails++; await sleep(10000); }
    job.results=job.results.slice(-6); job.fix=!job.fix; saveJob();
   }
   cycleUI(false);
  }
  const typing2=talkTypingEl(sum.name,sum.color,'최종 정리 중');
  box.appendChild(typing2);
- try{ const out=await agentCall(sum, finalInput(job.mission,job.results,job.files)); typing2.remove(); const el=talkEl('✅ 최종 - '+sum.name,sum.color,out,true); box.appendChild(el); const copy=document.createElement('button'); copy.className='btn ghost'; copy.textContent='최종 결과 복사'; copy.onclick=()=>{navigator.clipboard.writeText(out);alert('복사됨')}; el.querySelector('.talkbody').appendChild(copy); el.scrollIntoView({behavior:'smooth',block:'start'}); notifyDone('최종 결과가 나왔어'); }
- catch(e){ typing2.remove(); if(offline(e,sum)) return; box.appendChild(talkEl('최종',sum.color,'❌ '+e.message,true)); }
+ try{ const out=await agentCall(sum, finalInput(job.mission,job.results,job.files)); typing2.remove(); const el=talkEl('최종 - '+sum.name,sum.color,out,true); box.appendChild(el); const copy=document.createElement('button'); copy.className='btn ghost'; copy.textContent='최종 결과 복사'; copy.onclick=()=>{navigator.clipboard.writeText(out);alert('복사됨')}; el.querySelector('.talkbody').appendChild(copy); el.scrollIntoView({behavior:'smooth',block:'start'}); notifyDone('최종 결과가 나왔어'); }
+ catch(e){ typing2.remove(); if(offline(e,sum)) return; box.appendChild(talkEl('최종',sum.color,'오류: '+e.message,true)); }
  saveRoom(job.text||job.mission,job.results.map(r=>r.name+': '+r.out.slice(0,600)).slice(-4).join('\n'),job.files);
- job.done=job.total; saveJob(); $('progBar').style.width='100%'; $('progText').textContent='✅ 완료'; jobRunning=false; const kept=job.files.slice(); clearJob(); srvFiles=kept; renderShelf(); stopKeepAlive(); setBg('대기 중'); await keepAwake(false); setTimeout(()=>afterJob(kept),300);
+ job.done=job.total; saveJob(); $('progBar').style.width='100%'; $('progText').textContent='완료'; jobRunning=false; const kept=job.files.slice(); clearJob(); srvFiles=kept; renderShelf(); stopKeepAlive(); setBg('대기 중'); await keepAwake(false); setTimeout(()=>afterJob(kept),300);
 }
 function pauseJob(){ jobRunning=false; saveJob(); stopKeepAlive(); setBg('네트워크 끊김 - 이어하기 대기'); const rb=$('resumeBtn'); if(rb) rb.style.display='block'; keepAwake(false); }
 async function resumeJob(){
  if(!job||jobRunning) return;
  let box=$('talkArea');
- if(!box){ const tb=$('teamBox'); tb.innerHTML=''; const h=document.createElement('div'); h.className='groupchat'; h.innerHTML='<div class="grouphead"><div><b>💬 NVIDIA 팀 단톡방</b><div class="small">이어서 진행 중 · 앞 결과는 저장돼 있어</div></div></div>'; const a=document.createElement('div'); a.id='talkArea'; h.appendChild(a); tb.appendChild(h); box=a; $('teamTools').style.display='flex'; }
+ if(!box){ const tb=$('teamBox'); tb.innerHTML=''; const h=document.createElement('div'); h.className='groupchat'; h.innerHTML='<div class="grouphead"><div><b>NVIDIA 팀 단톡방</b><div class="small">이어서 진행 중 · 앞 결과는 저장돼 있어</div></div></div>'; const a=document.createElement('div'); a.id='talkArea'; h.appendChild(a); tb.appendChild(h); box=a; $('teamTools').style.display='flex'; }
  const b=$('resumeBtn'); if(b) b.style.display='none';
  if($('bgKeep')?.checked){ startKeepAlive(); await keepAwake(true); }
  renderShelf(); setProg();
@@ -878,15 +878,15 @@ function delHf(i){
 }
 function renderHf(){
  const box=$('hfList'); if(!box) return;
- box.innerHTML=CUSTOM.length?CUSTOM.map((c,i)=>`<div class="row" style="margin:6px 0;flex-wrap:wrap"><div style="flex:1;min-width:0"><b>${esc(cid(c))}</b>${c.kind==='gguf'?' <span class="small">· 내 파일(GGUF)</span>':c.local?' <span class="small">· 이 기기(WebGPU)</span>':c.proxy?' <span class="small">· 프록시</span>':''}<div class="small" style="overflow-wrap:anywhere">${esc(c.model)}${c.kind==='gguf'?' · '+Math.round((c.size||0)/1048576)+'MB<br>'+(GGUF_FILES[c.name]?'📂 파일 준비됨':'⚠️ 새로고침하면 파일을 다시 골라야 해 → 📂'):c.local?'':'<br>'+esc(c.url)}</div><div class="small" id="hfOut${i}" style="white-space:pre-line"></div></div>${c.kind==='gguf'?'<button class="btn sm ghost" onclick="pickGguf('+i+')">📂</button>':''}<button class="btn sm ghost" onclick="testHf(${i})">테스트</button><button class="btn sm ghost" onclick="delHf(${i})">삭제</button></div>`).join(''):'<div class="small">아직 등록한 모델이 없어.</div>';
+ box.innerHTML=CUSTOM.length?CUSTOM.map((c,i)=>`<div class="row" style="margin:6px 0;flex-wrap:wrap"><div style="flex:1;min-width:0"><b>${esc(cid(c))}</b>${c.kind==='gguf'?' <span class="small">· 내 파일(GGUF)</span>':c.local?' <span class="small">· 이 기기(WebGPU)</span>':c.proxy?' <span class="small">· 프록시</span>':''}<div class="small" style="overflow-wrap:anywhere">${esc(c.model)}${c.kind==='gguf'?' · '+Math.round((c.size||0)/1048576)+'MB<br>'+(GGUF_FILES[c.name]?'파일 준비됨':'주의: 새로고침하면 파일을 다시 골라야 해 → 파일 버튼'):c.local?'':'<br>'+esc(c.url)}</div><div class="small" id="hfOut${i}" style="white-space:pre-line"></div></div>${c.kind==='gguf'?'<button class="btn sm ghost" onclick="pickGguf('+i+')">파일</button>':''}<button class="btn sm ghost" onclick="testHf(${i})">테스트</button><button class="btn sm ghost" onclick="delHf(${i})">삭제</button></div>`).join(''):'<div class="small">아직 등록한 모델이 없어.</div>';
  const pc=$('hfProxyCode'); if(pc&&!pc.textContent) pc.textContent=HF_PROXY_CODE;
- const g=$('gpuState'); if(g) g.textContent=navigator.gpu?'· ✅ 이 브라우저는 WebGPU 가능':'· ❌ 이 브라우저는 WebGPU 안 됨';
+ const g=$('gpuState'); if(g) g.textContent=navigator.gpu?'· 이 브라우저는 WebGPU 가능':'· 오류: 이 브라우저는 WebGPU 안 됨';
 }
 async function testHf(i){
- const out=$('hfOut'+i); out.textContent='⏳ 호출 중… (잠든 Space는 1~3분 걸릴 수 있어)';
+ const out=$('hfOut'+i); out.textContent='호출 중… (잠든 Space는 1~3분 걸릴 수 있어)';
  const t0=Date.now();
- try{ const a=await callHf(cid(CUSTOM[i]),[{role:'user',content:'한 문장으로 인사해줘.'}],{max:64,once:true}); out.textContent='✅ '+Math.round((Date.now()-t0)/1000)+'초 · '+a.slice(0,120); }
- catch(e){ out.textContent='❌ '+e.message.slice(0,300); }
+ try{ const a=await callHf(cid(CUSTOM[i]),[{role:'user',content:'한 문장으로 인사해줘.'}],{max:64,once:true}); out.textContent=''+Math.round((Date.now()-t0)/1000)+'초 · '+a.slice(0,120); }
+ catch(e){ out.textContent='오류: '+e.message.slice(0,300); }
 }
 async function callHf(model,messages,o){
  o=o||{}; const c=hfCfg(model);
@@ -945,7 +945,7 @@ async function webGetEngine(modelId){
  await ggufFree();
  if(webEngine){ try{ await webEngine.unload(); }catch(e){} webEngine=null; webEngineModel=''; }
  try{
-  webEngine=await lib.CreateMLCEngine(modelId,{initProgressCallback:p=>{ const t='🧠 '+modelId.split('-q4')[0]+' · '+Math.round((p.progress||0)*100)+'% '+String(p.text||'').slice(0,70); webStatus(t); setBg(t); }});
+  webEngine=await lib.CreateMLCEngine(modelId,{initProgressCallback:p=>{ const t=''+modelId.split('-q4')[0]+' · '+Math.round((p.progress||0)*100)+'% '+String(p.text||'').slice(0,70); webStatus(t); setBg(t); }});
  }catch(e){ webStatus(''); throw new Error('HTTP 422 브라우저 모델 로드 실패(GPU 메모리 부족일 수 있어, 더 작은 모델로): '+e.message); }
  webStatus(''); webEngineModel=modelId; return webEngine;
 }
@@ -982,8 +982,8 @@ async function loadWebList(){
   const lib=await webLoadLib();
   const l=lib.prebuiltAppConfig.model_list.filter(m=>m.vram_required_MB&&m.vram_required_MB<=4500&&/Instruct|-it-|Qwen3|SmolLM|Llama-3\.2|Phi/.test(m.model_id)).sort((a,b)=>a.vram_required_MB-b.vram_required_MB);
   $('webModels').innerHTML=l.map(m=>'<option value="'+m.model_id+'">'+Math.round(m.vram_required_MB)+'MB</option>').join('');
-  o.textContent='✅ '+l.length+'개 · 입력칸을 눌러 고르면 돼 (숫자는 필요한 GPU 메모리)';
- }catch(e){ o.textContent='❌ '+e.message.replace(/^HTTP \d+ /,''); }
+  o.textContent=''+l.length+'개 · 입력칸을 눌러 고르면 돼 (숫자는 필요한 GPU 메모리)';
+ }catch(e){ o.textContent='오류: '+e.message.replace(/^HTTP \d+ /,''); }
 }
 
 /* ===== 내 GGUF 파일 (wllama) ===== */
@@ -993,7 +993,7 @@ const GGUF_FILES={}; let ggufLib=null, ggufW=null, ggufName='', ggufTarget=-1;
 async function ggufFree(){ if(ggufW){ const w=ggufW; ggufW=null; ggufName=''; try{ await w.exit(); }catch(e){} } }
 async function ggufGet(c){
  const f=GGUF_FILES[c.name];
- if(!f) throw new Error('HTTP 404 GGUF 파일을 다시 골라줘 (설정 → 🧠 목록의 📂 버튼)');
+ if(!f) throw new Error('HTTP 404 GGUF 파일을 다시 골라줘 (설정 → 목록의 파일 버튼)');
  if(ggufW&&ggufName===c.name) return ggufW;
  await ggufFree();
  if(webEngine){ try{ await webEngine.unload(); }catch(e){} webEngine=null; webEngineModel=''; }
@@ -1003,25 +1003,25 @@ async function ggufGet(c){
   try{ await w.loadModel([f],Object.assign({n_ctx:4096},extra)); }catch(e){ try{ await w.exit(); }catch(x){} throw e; }
   return w;
  };
- webStatus('📂 '+c.model+' 읽는 중… (큰 파일은 1~2분 걸려)'); setBg('GGUF 파일 읽는 중');
+ webStatus(''+c.model+' 읽는 중… (큰 파일은 1~2분 걸려)'); setBg('GGUF 파일 읽는 중');
  let w;
  try{ w=await tryLoad({}); }
- catch(e){ try{ webStatus('📂 GPU 실패 → CPU로 다시 읽는 중…'); w=await tryLoad({n_gpu_layers:0}); }catch(e2){ webStatus(''); throw new Error('HTTP 422 GGUF 로드 실패(메모리 부족이면 더 작은 모델로): '+(e2&&e2.message||e2)); } }
+ catch(e){ try{ webStatus('GPU 실패 → CPU로 다시 읽는 중…'); w=await tryLoad({n_gpu_layers:0}); }catch(e2){ webStatus(''); throw new Error('HTTP 422 GGUF 로드 실패(메모리 부족이면 더 작은 모델로): '+(e2&&e2.message||e2)); } }
  webStatus(''); ggufW=w; ggufName=c.name; return w;
 }
 function pickGguf(i){ ggufTarget=i; const f=$('ggufFile'); f.value=''; f.click(); }
 async function onGguf(inp){
  const f=inp.files&&inp.files[0]; const o=$('ggufOut'); if(!f) return;
  const magic=new Uint8Array(await f.slice(0,4).arrayBuffer());
- if(!(magic[0]===71&&magic[1]===71&&magic[2]===85&&magic[3]===70)){ o.textContent='❌ GGUF 파일이 아니야: '+f.name; return; }
+ if(!(magic[0]===71&&magic[1]===71&&magic[2]===85&&magic[3]===70)){ o.textContent='오류: GGUF 파일이 아니야: '+f.name; return; }
  if(ggufTarget>=0&&CUSTOM[ggufTarget]&&CUSTOM[ggufTarget].kind==='gguf'){
   const c=CUSTOM[ggufTarget]; GGUF_FILES[c.name]=f; c.model=f.name; c.size=f.size; if(ggufName===c.name) await ggufFree();
-  o.textContent='✅ 파일 연결: '+f.name; saveCustom(); return;
+  o.textContent='파일 연결: '+f.name; saveCustom(); return;
  }
  const name='gguf-'+f.name.replace(/\.gguf$/i,'').replace(/[^A-Za-z0-9._-]/g,'-').slice(0,40);
  if(CUSTOM.some(c=>c.name===name)){ GGUF_FILES[name]=f; o.textContent='이미 있어서 파일만 다시 연결했어'; saveCustom(); return; }
  GGUF_FILES[name]=f; CUSTOM.push({name,model:f.name,local:true,kind:'gguf',size:f.size});
- o.textContent='✅ 추가됨 → 모델 목록에 web:'+name+' · 아래 목록에서 테스트해 봐'; saveCustom();
+ o.textContent='추가됨 → 모델 목록에 web:'+name+' · 아래 목록에서 테스트해 봐'; saveCustom();
 }
 const HF_PROXY_CODE=`export const maxDuration = 300;
 // HF(huggingface.co, *.hf.space)와 CUSTOM_ALLOW 환경변수(쉼표로 구분한 호스트)에 적은 주소만 중계해.
@@ -1052,7 +1052,7 @@ function copyCode(){navigator.clipboard.writeText($('vercelCode').textContent);a
 const SERVER_FILES={"api/_lib.js":"export const MODELS = [\"nvidia/nemotron-3-ultra-550b-a55b\", \"nvidia/nemotron-3.5-lightning-30b-a3b\", \"z-ai/glm-5.3-flash\", \"moonshotai/kimi-k3.1-pro\", \"minimaxai/minimax-m3.1-flash\", \"mistralai/mistral-large-4-1t-a52b\", \"stepfun-ai/step-5-preview\", \"poolside/laguna-xs-2.1\", \"nvidia/nemotron-3.5-super-vl-120b-a12b\"];\n// 예전 이름으로 저장된 모델 ID를 정식 ID로 바꿔준다\nconst ALIAS = { 'nvidia/nemotron-3.5-lightning-30b': 'nvidia/nemotron-3.5-lightning-30b-a3b' };\nexport const normModel = (m) => ALIAS[m] || m;\nconst RURL = process.env.UPSTASH_REDIS_REST_URL || process.env.KV_REST_API_URL;\nconst RTOK = process.env.UPSTASH_REDIS_REST_TOKEN || process.env.KV_REST_API_TOKEN;\n\nexport const sleep = (ms) => new Promise((r) => setTimeout(r, ms));\n\nexport function cors(req, res) {\n  res.setHeader('Access-Control-Allow-Origin', '*');\n  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');\n  res.setHeader('Access-Control-Allow-Headers', 'Content-Type');\n  if (req.method === 'OPTIONS') { res.status(200).end(); return true; }\n  return false;\n}\n\nexport async function redis(cmd) {\n  if (!RURL || !RTOK) throw new Error('Redis 환경변수 없음 (Vercel Storage에서 Upstash Redis 연결 필요)');\n  const r = await fetch(RURL, {\n    method: 'POST',\n    headers: { Authorization: 'Bearer ' + RTOK, 'Content-Type': 'application/json' },\n    body: JSON.stringify(cmd),\n  });\n  const j = await r.json();\n  if (j.error) throw new Error('Redis: ' + j.error);\n  return j.result;\n}\n\nexport async function getJob(id) {\n  if (!/^[a-f0-9]{32}$/.test(id)) return null;\n  const v = await redis(['GET', 'job:' + id]);\n  return v ? JSON.parse(v) : null;\n}\n\nexport async function saveJob(job) {\n  job.updated = Date.now();\n  await redis(['SET', 'job:' + job.id, JSON.stringify(job), 'EX', 86400]);\n}\n\n// 끝난 작업에서 API 키를 지운다\nexport function scrub(job) {\n  (job.agents || []).forEach((a) => { a.key = ''; });\n  Object.values(job.custom || {}).forEach((c) => { c.token = ''; });\n}\n\n// 다음 실행을 깨운다 (run.js는 바로 202를 돌려주고 실제 일은 백그라운드에서 한다)\nexport async function trigger(host, id, token) {\n  await fetch('https://' + host + '/api/run?id=' + id, {\n    method: 'POST',\n    headers: { 'x-token': token },\n  });\n}\n\n// SSE 스트림을 읽어서 content 를 모은다. onDelta({text, think, thinkChars}) 로 실시간 알림\nasync function readStream(r, onDelta, onChunk, meta) {\n  const reader = r.body.getReader();\n  const dec = new TextDecoder();\n  let buf = '', content = '', thinkChars = 0;\n  for (;;) {\n    const { done, value } = await reader.read();\n    if (done) break;\n    if (onChunk) onChunk();\n    buf += dec.decode(value, { stream: true });\n    let i;\n    while ((i = buf.indexOf('\\n')) >= 0) {\n      const line = buf.slice(0, i).trim();\n      buf = buf.slice(i + 1);\n      if (!line.startsWith('data:')) continue;\n      const d = line.slice(5).trim();\n      if (d === '[DONE]') continue;\n      let j; try { j = JSON.parse(d); } catch (e) { continue; }\n      if (meta && j.choices && j.choices[0] && j.choices[0].finish_reason) meta.finish = j.choices[0].finish_reason;\n      const dl = j.choices && j.choices[0] && j.choices[0].delta;\n      if (!dl) continue;\n      if (dl.content) { content += dl.content; if (onDelta) onDelta({ text: content, think: false, thinkChars }); }\n      else { const rc = dl.reasoning_content || dl.reasoning; if (rc) { thinkChars += rc.length; if (onDelta) onDelta({ text: content, think: true, thinkChars }); } }\n    }\n  }\n  return content;\n}\n\n// NVIDIA 호출(스트리밍): 404/410/400/403/422/빈 응답은 다음 모델로, 429/5xx/네트워크 오류는 재시도\n// info.model 에 실제로 답한 모델, opts.onDelta 로 실시간 글, opts.signal 로 중단('CANCELLED')\nexport async function llm(model, key, messages, deadline, info, opts) {\n  opts = opts || {};\n  const list = opts.models && opts.models.length ? opts.models : MODELS;\n  const cmap = opts.custom || {}; // HF/커스텀 모델: { 'hf:이름': {url, model, token} }\n  const isC = (x) => Object.prototype.hasOwnProperty.call(cmap, x);\n  const first = list.includes(normModel(model)) || isC(model) ? normModel(model) : list[0];\n  const order = [first].concat(list.filter((m) => m !== first));\n  let last = null;\n  for (const m of order) {\n    let full = opts.resume || '', parts = 0, small = false;\n    const cfg = isC(m) ? cmap[m] : null;\n    if (m.startsWith('hf:') && !cfg) { last = new Error('커스텀 모델 설정 없음 ' + m); continue; }\n    const thinker = !cfg && m.startsWith('z-ai/'); // GLM은 추론 모델: 생각하다 토큰이 바닥나 빈 답이 오는 걸 막는다\n    const lightning = !cfg && m.indexOf('nemotron-3.5-lightning') >= 0; // 라이트닝은 생각 모드를 꺼야 빠르다\n    for (let attempt = 0; attempt < 2; attempt++) {\n      if (opts.signal && opts.signal.aborted) throw new Error('CANCELLED');\n      const left = deadline ? deadline - Date.now() : 100000;\n      if (left < 8000) throw Object.assign(new Error('DEADLINE'), { partial: full });\n      const msgs = full ? messages.concat({ role: 'assistant', content: full }, { role: 'user', content: '글이 중간에 잘렸어. 설명이나 코드블록 시작 표시 없이, 끊긴 글자 바로 다음부터 이어서 써.' }) : messages;\n      const body = { model: cfg ? cfg.model : m, messages: msgs, max_tokens: small ? 4096 : (cfg ? 8000 : 16000), temperature: 0.6, stream: true };\n      if (thinker) body.reasoning_effort = 'low';\n      if (lightning) body.chat_template_kwargs = { enable_thinking: false };\n      if (opts.onTry) opts.onTry(m, attempt);\n      const tsig = AbortSignal.timeout(left);\n      // 정체 감지: 첫 응답이 30초, 그 뒤 청크 사이가 25초 넘게 없으면 이 모델을 포기하고 다음 모델로\n      const stall = new AbortController();\n      let stallT = null;\n      const arm = (ms) => { clearTimeout(stallT); stallT = setTimeout(() => stall.abort(), ms); };\n      const sigs = [tsig, stall.signal]; if (opts.signal) sigs.push(opts.signal);\n      const sig = AbortSignal.any(sigs);\n      let r, t, out = null;\n      const meta = {};\n      arm(cfg ? 240000 : 120000);\n      let cur = '';\n      try {\n        r = await fetch(cfg ? String(cfg.url).replace(/\\/$/, '') + '/chat/completions' : 'https://integrate.api.nvidia.com/v1/chat/completions', {\n          method: 'POST',\n          headers: Object.assign({ 'Content-Type': 'application/json' }, (cfg ? cfg.token : key) ? { Authorization: 'Bearer ' + (cfg ? cfg.token : key) } : {}),\n          body: JSON.stringify(body),\n          signal: sig,\n        });\n        if (r.status === 202) { clearTimeout(stallT); last = new Error('대기열(202) ' + m); break; }\n        if (r.ok) out = await readStream(r, (d) => { cur = d.text; if (opts.onDelta) opts.onDelta(Object.assign({}, d, { text: full + d.text })); }, () => arm(90000), meta);\n        else t = await r.text();\n        clearTimeout(stallT);\n      } catch (e) {\n        clearTimeout(stallT);\n        if (opts.signal && opts.signal.aborted) throw new Error('CANCELLED');\n        // 쓰던 글이 있으면 버리지 않고 이어 쓴다\n        if (cur) {\n          full += full ? cur.replace(/^\\s*```[^\\n`]+\\n/, '') : cur;\n          if (deadline && deadline - Date.now() < 45000) throw Object.assign(new Error('DEADLINE'), { partial: full });\n          if (++parts <= 10) { attempt = -1; continue; }\n        }\n        if (stall.signal.aborted) { last = new Error('응답 없음 ' + m); break; } // 멈춘 모델은 재시도 없이 다음 모델로\n        last = e;\n        await sleep(2500 * (attempt + 1));\n        continue;\n      }\n      if (r.ok) {\n        out = String(out || '').replace(/<think>[\\s\\S]*?<\\/think>/g, '');\n        if (full) out = out.replace(/^\\s*```[^\\n`]+\\n/, '');\n        full += out;\n        if (out && meta.finish === 'length' && parts < 10) {\n          if (deadline && deadline - Date.now() < 45000) throw Object.assign(new Error('DEADLINE'), { partial: full });\n          parts++; attempt = -1; continue;\n        }\n        if (full.trim()) { if (info) info.model = m; return full.trim(); }\n        last = new Error('빈 응답 ' + m);\n        break; // 다음 모델로\n      }\n      if (r.status === 400 && !small) { small = true; attempt = -1; continue; }\n      if ([400, 403, 404, 410, 422].includes(r.status)) { last = new Error('HTTP ' + r.status + ' ' + m + ' ' + t.slice(0, 120)); break; }\n      if (r.status === 429 || r.status >= 500) {\n        last = new Error('HTTP ' + r.status + ' ' + t.slice(0, 150));\n        await sleep(4000 * (attempt + 1));\n        continue;\n      }\n      throw new Error('HTTP ' + r.status + ' ' + t.slice(0, 200)); // 401 등 키 문제\n    }\n  }\n  throw last || new Error('모든 모델 사용 불가');\n}\n\n// 팀 협업 도우미\nfunction applyEdits(src,body){\n  const pairs=[...body.matchAll(/^<{5,}[^\\n]*\\n([\\s\\S]*?)^={5,}[ \\t]*\\n([\\s\\S]*?)^>{5,}[^\\n]*$/gm)];\n  let out=src.replace(/\\r/g,''), ok=0, bad=0;\n  for(const m of pairs){\n    const find=m[1].replace(/\\n$/,''), put=m[2].replace(/\\n$/,'');\n    const parts=find.trim()?('\\n'+out+'\\n').split('\\n'+find+'\\n'):[];\n    if(parts.length===2){ out=(parts[0]+'\\n'+put+'\\n'+parts[1]).slice(1,-1); ok++; continue; }\n    /* 들여쓰기·줄끝 공백만 다른 경우 */\n    const L=out.split('\\n'), F=find.split('\\n').map(x=>x.trim()), hit=[];\n    for(let i=0;i+F.length<=L.length;i++) if(F.every((x,k)=>L[i+k].trim()===x)) hit.push(i);\n    if(find.trim()&&hit.length===1){ L.splice(hit[0],F.length,...put.split('\\n')); out=L.join('\\n'); ok++; } else bad++;\n  }\n  return {content:out,ok,bad:pairs.length?bad:1};\n}\nfunction upsertLocal(list,f){ const i=list.findIndex(x=>x.name===f.name); if(i<0) list.push(f); else list[i]=f; }\nexport function parseFiles(text,base){\n  const lines=String(text||'').replace(/\\r/g,'').split('\\n'), files=[], out=[];\n  for(let i=0;i<lines.length;i++){\n    const m=lines[i].match(/^\\s*(`{3,})\\s*(.*?)\\s*$/);\n    if(!m){ out.push(lines[i]); continue; }\n    const close=new RegExp('^\\\\s*`{'+m[1].length+',}\\\\s*$'), body=[];\n    let j=i+1; while(j<lines.length&&!close.test(lines[j])) body.push(lines[j++]);\n    const info=m[2], content=body.join('\\n');\n    const ed=info.match(/^edit:\\s*(.+)$/i);\n    if(ed){\n      const name=ed[1].trim(), prev=files.find(f=>f.name===name)||(base||[]).find(f=>f.name===name);\n      const r=prev?applyEdits(prev.content,content):{ok:0,bad:1};\n      if(r.ok){ upsertLocal(files,{name,content:r.content}); out.push('✂️ '+name+' '+r.ok+'곳 수정'); }\n      if(r.bad) out.push('⚠️ '+name+' 수정 '+r.bad+'곳은 원본과 안 맞아 적용 못 했어. 다음엔 전체 파일을 출력해야 해.');\n      i=j; continue;\n    }\n    const f=info.match(/^file:\\s*(.+)$/i)||info.match(/([\\w가-힣.\\/-]+\\.(?:html?|css|js|py|md|txt|json|csv|svg))$/i);\n    let name=f?f[1].trim():'';\n    if(!name&&/<!doctype html|<html[\\s>]/i.test(content.slice(0,500))) name='index.html';\n    if(name){ files.push({name,content,cut:j>=lines.length}); out.push('📎 파일 생성됨: '+name+(j>=lines.length?' (⚠️ 끝이 잘렸을 수 있어)':'')); }\n    else out.push(...lines.slice(i,j+1));\n    i=j;\n  }\n  let clean=out.join('\\n');\n  if(!files.some(f=>/\\.html?$/i.test(f.name))){\n    clean=clean.replace(/<!doctype html[\\s\\S]*<\\/html>/i,c=>{ files.push({name:'index.html',content:c}); return '📎 파일 생성됨: index.html'; });\n  }\n  return {clean,files};\n}\nexport function upsertFile(list,f){ const i=list.findIndex(x=>x.name===f.name); if(i<0) list.push(f); else list[i]=f; }\nexport function splitHandoff(text){\n  const p=String(text||'').split(/\\n\\s*#{1,4}\\s*인수인계[^\\n]*\\n/);\n  if(p.length<2) return {body:String(text||''),handoff:''};\n  const handoff=p.pop().trim(); return {body:p.join('\\n').trim(),handoff};\n}\nexport function teamInput(mission,pt,results,files,next){\n  let s='[미션]\\n'+mission+'\\n\\n[기획자가 너에게 맡긴 일]\\n'+(pt.prompt||pt.task||'역할대로');\n  if(pt.files&&pt.files.length) s+='\\n꼭 만들 파일: '+pt.files.join(', ');\n  const last=results[results.length-1];\n  if(last) s+='\\n\\n[📨 '+last.name+'이(가) 너에게 넘긴 것 - 반드시 이걸 토대로 작업해]\\n'+(last.handoff||last.out.slice(0,3000));\n  if(results.length) s+='\\n\\n[앞 팀원들 작업 결과]\\n'+results.map(r=>'## '+r.name+'\\n'+r.out.slice(0,6000)).join('\\n\\n');\n  if(files.length) s+='\\n\\n[현재 파일 - 고칠 땐 전체를 다시 쓰지 말고 바뀌는 부분만 아래 [수정 형식]으로]\\n'+files.map(f=>'```file:'+f.name+'\\n'+f.content+'\\n```').join('\\n\\n');\n  s+='\\n\\n[규칙]\\n- 앞에서 이미 한 건 반복하지 말고 이어서 발전시켜.\\n- 파일이 필요하면 아래 형식으로, \"...\"나 \"생략\" 없이 전체를 출력해.\\n```file:index.html\\n파일 전체 내용\\n```';\n  if(files.length) s+='\\n- [수정 형식] SEARCH에는 원본에 딱 한 번 나오는 줄들을 글자 그대로 복사해. 여러 곳이면 블록 안에 반복해.\\n```edit:파일명\\n<<<<<<< SEARCH\\n원래 코드\\n=======\\n새 코드\\n>>>>>>> REPLACE\\n```';\n  s+='\\n- 답 맨 끝에 반드시 \"### 인수인계\" 제목을 쓰고, '+(next?next+'에게':'마지막 정리 담당에게')+' 넘길 핵심 정보와 다음에 할 일을 5줄 이내로 적어.';\n  return s;\n}\nexport function wantsHtml(m){ return /html|웹\\s*(페이지|사이트|앱|게임)|홈페이지|랜딩/i.test(m); }\nexport const HTML_ASK='미션에 필요한 HTML 파일이 아직 없어. 위 자료를 토대로 CSS와 JS까지 한 파일에 넣은 완성본을 만들어. 설명 없이 ```file:index.html 블록 하나만 출력해.';\nexport function finalInput(mission,results,files){\n  return '[미션]\\n'+mission+'\\n\\n[팀 결과]\\n'+results.map(r=>'## '+r.name+'\\n'+r.out.slice(0,6000)).join('\\n\\n')+(files.length?'\\n\\n[완성된 파일] '+files.map(f=>f.name).join(', ')+'\\n파일 코드는 다시 쓰지 말고, 무엇을 만들었고 어떻게 쓰는지만 짧게 정리해.':'\\n\\n위 결과를 하나의 최종 결과물로 정리해.');\n}\n","api/start.js":"import { waitUntil } from '@vercel/functions';\nimport { randomUUID } from 'node:crypto';\nimport { cors, saveJob, trigger } from './_lib.js';\n\nexport const maxDuration = 60;\n\nexport default async function handler(req, res) {\n  if (cors(req, res)) return;\n  if (req.method !== 'POST') return res.status(405).json({ error: 'POST only' });\n  try {\n    const b = req.body || {};\n    const mission = String(b.mission || '').slice(0, 6000);\n    const agents = Array.isArray(b.agents) ? b.agents.slice(0, 12) : [];\n    if (!mission || !agents.length) return res.status(400).json({ error: 'mission/agents 필요' });\n    if (agents.some((a) => !a || (!a.key && !String(a.model || '').startsWith('hf:')))) return res.status(400).json({ error: 'API 키가 없는 에이전트가 있어' });\n\n    const id = randomUUID().replace(/-/g, '');\n    const token = randomUUID().replace(/-/g, '');\n    const job = {\n      id, token, mission,\n      models: Array.isArray(b.models) ? b.models.slice(0, 20).map(String) : [],\n      custom: b.custom && typeof b.custom === 'object' ? Object.fromEntries(Object.entries(b.custom).slice(0, 20).map(([k, v]) => [String(k), { url: String(v.url || ''), model: String(v.model || ''), token: String(v.token || '') }])) : {},\n      loop: !!b.loop, cycle: 0, fix: false, fails: 0,\n      results: b.prev ? [{ name: '이전 작업', out: String(b.prev).slice(0, 6000), handoff: String(b.prev).slice(0, 3000) }] : [],\n      files: Array.isArray(b.files) ? b.files.slice(0, 10).map((f) => ({ name: String(f.name), content: String(f.content) })) : [],\n      mode: b.mode === 'par' ? 'par' : 'seq',\n      agents: agents.map((a) => ({\n        name: String(a.name || '').slice(0, 40),\n        role: String(a.role || '').slice(0, 500),\n        model: String(a.model || ''),\n        color: String(a.color || '#a78bfa').slice(0, 20),\n        key: String(a.key),\n      })),\n      phase: 'plan', idx: 0, planTasks: [], total: 0, done: 0,\n      context: '미션: ' + mission, results: [], events: [],\n      status: 'running', created: Date.now(),\n    };\n    await saveJob(job);\n    waitUntil(trigger(req.headers.host, id, token));\n    return res.status(200).json({ id, follow: true });\n  } catch (e) {\n    return res.status(500).json({ error: e.message });\n  }\n}\n","api/run.js":"import { waitUntil } from '@vercel/functions';\nimport { cors, redis, getJob, saveJob, scrub, llm, trigger, normModel, parseFiles, upsertFile, splitHandoff, teamInput, wantsHtml, HTML_ASK, finalInput } from './_lib.js';\n\nexport const maxDuration = 300;\n\nfunction parsePlan(text, names) {\n  try {\n    const m = String(text).match(/\\{[\\s\\S]*\\}/);\n    if (!m) return null;\n    const j = JSON.parse(m[0]);\n    if (!Array.isArray(j.tasks)) return null;\n    const tasks = j.tasks\n      .filter((t) => t && names.includes(t.agent))\n      .map((t) => ({\n        agent: t.agent, task: String(t.task || ''), how: String(t.how || t.method || ''),\n        need: String(t.need || ''), persona: String(t.persona || '').slice(0, 400), prompt: String(t.prompt || '').slice(0, 4000), files: Array.isArray(t.files) ? t.files : [],\n      }));\n    if (!tasks.length) return null;\n    return { tasks, skip: Array.isArray(j.skip) ? j.skip : [], reason: String(j.reason || '') };\n  } catch (e) { return null; }\n}\n\nfunction planText(plan) {\n  let t = '📌 기획자 지시\\n';\n  if (plan.reason) t += '판단: ' + plan.reason + '\\n\\n';\n  plan.tasks.forEach((x, i) => {\n    t += (i + 1) + '. ' + x.agent + ' → ' + (x.task || '(지시문 참고)') + '\\n';\n    if (x.persona) t += '   역할: ' + x.persona + '\\n';\n    if (x.prompt) t += '   프롬프트: ' + x.prompt.slice(0, 300) + (x.prompt.length > 300 ? '…' : '') + '\\n';\n    if (x.need) t += '   필요한 것: ' + x.need + '\\n';\n    if (x.files && x.files.length) t += '   📁 만들 파일: ' + x.files.join(', ') + '\\n';\n  });\n  if (plan.skip.length) t += '\\n⏭️ 안 부름: ' + plan.skip.join(', ') + ' (필요 없어서 제외)';\n  return t;\n}\n\nconst MAX_CYCLE = 50;\nfunction cycleTask(n, fix) {\n  return fix\n    ? { prompt: '사이클 ' + n + ' 수정: 검토자가 넘긴 버그를 전부 고쳐. 멀쩡한 기능은 지우지 마. 파일은 바뀌는 부분만 [수정 형식]으로 출력하고, 뭘 고쳤는지 짧게 적어.' }\n    : { prompt: '사이클 ' + n + ' 검토: 현재 파일과 결과에서 실제 버그와 오류를 찾아 원인과 고칠 방법을 목록으로 적어. 이미 고친 건 반복하지 마. 버그가 없으면 가장 필요한 개선 1~3개를 골라. 코드 파일 전체는 출력하지 마.' };\n}\n\nconst sys = (a, persona) => ({ role: 'system', content: '너는 ' + a.name + '야. 역할: ' + (persona || a.role || '팀원') });\n\n// 한 번에 한 단계만 한다. 상태는 job에 쌓이고 호출 뒤에 저장된다.\nasync function step(job, ctx) {\n  const deadline = ctx.deadline;\n  const agents = job.agents;\n  const planner = agents.find((a) => a.name === '기획자') || agents[0];\n  const sum = agents.find((a) => a.name === '요약가') || agents[agents.length - 1];\n  const members = agents.filter((a) => a.name !== '기획자' && a.name !== '요약가');\n  const ev = (o) => job.events.push(Object.assign({ at: Date.now() }, o));\n  // 실시간 중계: 답이 써지는 동안 live 에 글을 올리고, 끝나면 지운다\n  const callLive = async (a, messages, info, mask) => {\n    ctx.liveSet(a.name, a.color, { text: '', n: 0, think: false, mask: !!mask, start: true });\n    try {\n      const out = await llm(a.model, a.key, messages, deadline, info, {\n        signal: ctx.signal, models: job.models, custom: job.custom, resume: (job.partial || {})[a.name],\n        onTry: (m) => ctx.liveSet(a.name, a.color, { model: m.split('/').pop(), text: '', n: 0, think: false, start: true }),\n        onDelta: (d) => ctx.liveSet(a.name, a.color, { text: mask ? '' : d.text.slice(-3000), n: d.text.length, think: d.think && !d.text, tc: d.thinkChars, start: false }),\n      });\n      if (job.partial) delete job.partial[a.name];\n      return out;\n    } catch (e) {\n      // 시간 제한에 걸리면 쓴 데까지 저장해 두고 다음 실행에서 이어 쓴다\n      if (e.partial) (job.partial = job.partial || {})[a.name] = e.partial;\n      throw e;\n    } finally { await ctx.liveDel(a.name); }\n  };\n\n  if (job.phase === 'plan') {\n    const prompt =\n      '너는 팀장(기획자)이야. 사용자는 미션만 줬고, 팀원에게 줄 프롬프트는 네가 직접 써야 해. 팀원 중 꼭 필요한 사람만 골라서 각자에게 줄 프롬프트를 작성해. 필요 없는 사람은 절대 부르지 마.\\n' +\n      '팀원 목록(이름과 참고용 기본 역할. 기본 역할은 힌트일 뿐이고 이번 미션에 맞게 네가 다시 정해도 돼): ' + members.map((a) => a.name + (a.role ? '(' + a.role + ')' : '')).join(', ') + '\\n' +\n      '미션: ' + job.mission + '\\n' +\n      (job.mode === 'par'\n        ? '진행 방식: 팀원들이 동시에 각자 따로 일해서 서로의 결과를 못 봐. 그러니까 각 프롬프트는 그 자체로 완결돼야 하고(필요한 배경·범위·형식을 전부 적어), 서로 일이 겹치거나 앞 사람 결과에 의존하지 않게 나눠.\\n'\n        : '진행 방식: 팀원이 배정 순서대로 일하고 앞 사람 결과를 볼 수 있어. 의존 관계가 있으면 순서를 그렇게 배치해.\\n') +\n      '각 팀원의 \"prompt\"에는 그 팀원에게 바로 줄 지시문을 써: 무엇을 할지, 어떻게 할지(조사면 어디서 뭘 찾을지, 작성이면 구조, 코드면 파일 구성), 결과물 형식과 분량, 지켜야 할 조건. 구체적이고 실행 가능하게.\\n' +\n      '파일(HTML, 코드 등)을 만드는 미션이면 개발자를 반드시 넣고 files에 파일명을 적어. 앞사람 결과가 다음 사람의 재료가 되게 순서를 정해.\\n' +\n      '반드시 아래 JSON만 출력해. 설명 문장, 마크다운, 코드블록 금지. JSON만.\\n' +\n      '{\"reason\":\"왜 이 사람들만 골랐는지 한 줄\",\"tasks\":[{\"agent\":\"팀원 이름(정확히)\",\"persona\":\"이번 미션에서 이 팀원이 맡을 역할 한두 문장(시스템 프롬프트로 쓰임)\",\"task\":\"한 줄 요약\",\"prompt\":\"이 팀원에게 줄 상세 지시문\",\"need\":\"앞 사람 결과 중 받아야 할 것. 없으면 빈 문자열\",\"files\":[\"만들 파일명. 없으면 빈 배열\"]}],\"skip\":[\"안 부를 팀원 이름\"]}';\n    let plan = null;\n    try {\n      const raw = await callLive(planner, [sys(planner), { role: 'user', content: prompt }], null, true);\n      plan = parsePlan(raw, members.map((a) => a.name));\n      if (!plan) ev({ type: 'agent', name: planner.name, color: planner.color, text: '기획자 배정 파싱 실패 → 전원 기본 순서로 진행' });\n    } catch (e) {\n      if (e.message === 'DEADLINE' || e.message === 'CANCELLED') throw e;\n      ev({ type: 'agent', name: planner.name, color: planner.color, text: '기획자 배정 실패: ' + e.message + ' → 전원 기본 순서로 진행' });\n    }\n    const tasks = plan ? plan.tasks : members.map((a) => ({ agent: a.name, task: a.role, how: '역할대로', need: '', files: [] }));\n    if (plan) ev({ type: 'plan', name: planner.name, color: planner.color, text: planText(plan), active: tasks.map((t) => t.agent) });\n    job.planTasks = tasks; job.total = tasks.length + 1; job.phase = 'tasks'; job.idx = 0; job.done = 0;\n    return;\n  }\n\n    // 한 팀원의 일 하나를 실행 (job은 건드리지 않음)\n    const runTask = async (pt, results, files, next) => {\n      const a = agents.find((x) => x.name === pt.agent);\n      if (!a) return null;\n      try {\n        const info = {};\n        const raw = await callLive(a, [sys(a, pt.persona), { role: 'user', content: teamInput(job.mission, pt, results, files, next) }], info);\n        const sp = splitHandoff(raw);\n        const pf = parseFiles(sp.body, files);\n        const note = info.model && info.model !== normModel(a.model) ? '(⚠️ ' + a.model + ' 대신 ' + info.model + ' 가 답함)\\n' : '';\n        return { a, pf, out: pf.clean, handoff: sp.handoff, text: note + pf.clean };\n      } catch (e) {\n        if (e.message === 'DEADLINE' || e.message === 'CANCELLED') throw e;\n        return { a, pf: { files: [] }, out: '실패: ' + e.message, handoff: '', text: '❌ ' + e.message };\n      }\n    };\n    const record = (o, next) => {\n      ev({ type: 'agent', name: o.a.name, color: o.a.color, text: o.text, files: o.pf.files });\n      if (next && o.handoff) ev({ type: 'handoff', name: o.a.name, color: o.a.color, to: next, text: o.handoff });\n      o.pf.files.forEach((f) => { if (!f.cut || !job.files.some((x) => x.name === f.name)) upsertFile(job.files, f); });\n      job.results.push({ name: o.a.name, out: o.out, handoff: o.handoff });\n    };\n\n  if (job.phase === 'tasks') {\n    if (job.idx >= job.planTasks.length) { job.phase = job.loop ? 'cycle' : 'final'; return; }\n\n    if (job.mode === 'par') {\n      const rest = job.planTasks.filter((t) => !t.done);\n      const settled = await Promise.allSettled(rest.map(async (pt) => {\n        const o = await runTask(pt, [], [], null);\n        if (o) record(o, null);\n        pt.done = true; job.done = job.planTasks.filter((t) => t.done).length;\n        await saveJob(job);\n      }));\n      const failed = settled.find((x) => x.status === 'rejected');\n      if (failed) throw failed.reason;\n      job.idx = job.planTasks.length;\n      return;\n    }\n\n    // 릴레이: 앞 사람이 넘긴 정보와 파일을 받아서 작업\n    const pt = job.planTasks[job.idx];\n    const nx = job.planTasks[job.idx + 1];\n    const next = nx ? nx.agent : null;\n    const o = await runTask(pt, job.results, job.files, next);\n    if (o) record(o, next || sum.name);\n    pt.done = true;\n    job.idx++; job.done = job.idx;\n    return;\n  }\n\n  if (job.phase === 'cycle') {\n    // 정지는 사이클 사이(검토 시작 전)에서만 확인해서 돌던 사이클은 끝까지 돈다\n    if (!job.fix) {\n      const stop = await redis(['EXISTS', 'stop:' + job.id]);\n      if (stop || job.cycle >= MAX_CYCLE || job.fails >= 3) {\n        ev({ type: 'agent', name: '서버', color: '#38bdf8', text: stop ? '⏸ 사이클 정지 → 최종 결산' : job.fails >= 3 ? '⚠️ 3번 연속 실패해서 결산으로 넘어가' : '⚠️ ' + MAX_CYCLE + '사이클 도달 → 최종 결산' });\n        job.phase = 'final'; return;\n      }\n      job.cycle++;\n    }\n    const reviewer = agents.find((a) => a.name === '검토자') || members[0] || sum;\n    const fixer = agents.find((a) => a.name === '개발자') || members[0] || sum;\n    const a = job.fix ? fixer : reviewer, other = job.fix ? reviewer : fixer;\n    const task = Object.assign({ agent: a.name }, cycleTask(job.cycle, job.fix));\n    // 앱에서 돌려 본 실행 에러가 있으면 검토자에게 알려준다\n    if (!job.fix) {\n      const errs = await redis(['GET', 'err:' + job.id]);\n      if (errs) task.prompt += '\\n\\n[실제로 실행해 보니 난 에러 - 이것부터 분석해]\\n' + errs;\n    }\n    const o = await runTask(task, job.results.slice(-4), job.files, other.name);\n    o.text = '🔁 사이클 ' + job.cycle + (job.fix ? ' · 수정' : ' · 버그 찾기') + '\\n' + o.text;\n    record(o, other.name);\n    job.results = job.results.slice(-6);\n    job.fails = o.out.startsWith('실패:') ? job.fails + 1 : 0;\n    job.fix = !job.fix;\n    // 오래된 기록은 줄여서 저장 용량이 계속 늘지 않게\n    job.events.slice(0, -12).forEach((e, i) => {\n      if (e.text && e.text.length > 600) e.text = e.text.slice(0, 600) + '…';\n      if (e.files) e.files = e.files.filter((f) => !job.events.slice(i + 1).some((x) => (x.files || []).some((g) => g.name === f.name)));\n    });\n    return;\n  }\n\n  if (job.phase === 'final') {\n    if (wantsHtml(job.mission) && !job.files.some((f) => /\\.html?$/i.test(f.name))) {\n      const dev = agents.find((a) => a.name === '개발자') || sum;\n      try {\n        const raw = await callLive(dev, [sys(dev), { role: 'user', content: finalInput(job.mission, job.results, []) + '\\n\\n' + HTML_ASK }]);\n        const pf = parseFiles(raw);\n        pf.files.forEach((f) => upsertFile(job.files, f));\n        ev({ type: 'agent', name: dev.name, color: dev.color, text: pf.clean, files: pf.files });\n      } catch (e) {\n        if (e.message === 'DEADLINE' || e.message === 'CANCELLED') throw e;\n        ev({ type: 'error', name: dev.name, color: dev.color, text: '❌ HTML 생성 실패: ' + e.message });\n      }\n    }\n    try {\n      const out = await callLive(sum, [sys(sum), { role: 'user', content: finalInput(job.mission, job.results, job.files) }]);\n      ev({ type: 'final', name: sum.name, color: sum.color, text: out });\n    } catch (e) {\n      if (e.message === 'DEADLINE' || e.message === 'CANCELLED') throw e;\n      ev({ type: 'error', name: sum.name, color: sum.color, text: '❌ 최종 정리 실패: ' + e.message });\n    }\n    job.done = job.total; job.phase = 'done'; job.status = 'done'; scrub(job);\n    return;\n  }\n  job.status = 'done'; scrub(job);\n}\n\n// 글이 늘고 있으면 몇 번이든 계속, 5번 연속 진전이 없을 때만 포기\nfunction keepGoing(job) {\n  const size = Object.values(job.partial || {}).join('').length;\n  job.late = size > (job.size || 0) ? 0 : (job.late || 0) + 1;\n  job.size = size;\n  return job.late < 5;\n}\n\nasync function work(host, id, token) {\n  const t0 = Date.now();\n  const deadline = t0 + 270000;\n  const ac = new AbortController();\n  const live = {};\n  let lastFlush = 0, flushing = false, dirty = false;\n  const flush = async (force) => {\n    if (flushing) { dirty = true; return; }\n    if (!force && Date.now() - lastFlush < 900) { dirty = true; return; }\n    flushing = true; dirty = false; lastFlush = Date.now();\n    try {\n      const arr = Object.values(live);\n      if (arr.length) await redis(['SET', 'live:' + id, JSON.stringify(arr), 'EX', '900']);\n      else await redis(['DEL', 'live:' + id]);\n    } catch (e) {}\n    flushing = false;\n  };\n  const ctx = {\n    deadline, signal: ac.signal,\n    liveSet: (name, color, o) => { live[name] = Object.assign(live[name] || { name, color }, o); flush(false); },\n    liveDel: async (name) => { delete live[name]; await flush(true); },\n  };\n  // 중단 감시 + 밀린 실시간 글 내보내기\n  const timer = setInterval(async () => {\n    try { if (await redis(['EXISTS', 'cancel:' + id])) ac.abort(); } catch (e) {}\n    if (dirty) flush(false);\n  }, 1200);\n\n  let job = null;\n  try {\n    job = await getJob(id);\n    if (job && job.status === 'running') {\n      while (job.status === 'running' && Date.now() - t0 < 150000) {\n        if (await redis(['EXISTS', 'cancel:' + id])) throw new Error('CANCELLED');\n        await step(job, ctx);\n        job.late = 0; job.size = 0;\n        await saveJob(job);\n      }\n    }\n  } catch (e) {\n    if (job && e.message === 'CANCELLED') {\n      job.status = 'cancelled';\n      job.events.push({ at: Date.now(), type: 'error', name: '서버', color: '#f87171', text: '⏹ 사용자가 중단했어' });\n      scrub(job);\n      try { await saveJob(job); } catch (e2) {}\n    } else if (job && e.message === 'DEADLINE' && keepGoing(job)) {\n      try { await saveJob(job); } catch (e2) {}\n    } else if (job) {\n      job.status = 'error'; job.error = e.message === 'DEADLINE' ? '모델이 계속 답을 안 줘. 다른 모델로 바꿔줘' : e.message;\n      job.events.push({ at: Date.now(), type: 'error', name: '서버', color: '#f87171', text: '❌ ' + job.error });\n      scrub(job);\n      try { await saveJob(job); } catch (e2) {}\n    }\n  }\n  clearInterval(timer);\n  Object.keys(live).forEach((k) => delete live[k]);\n  await flush(true);\n  try { await redis(['DEL', 'lock:' + id]); } catch (e) {}\n  if (job && job.status === 'running') {\n    try { await trigger(host, id, token); } catch (e) {}\n  }\n}\n\nexport default async function handler(req, res) {\n  if (cors(req, res)) return;\n  try {\n    const id = String(req.query.id || '');\n    const job = await getJob(id);\n    if (!job || req.headers['x-token'] !== job.token) return res.status(403).json({ error: 'forbidden' });\n    if (job.status !== 'running') return res.status(200).json({ ok: true, status: job.status });\n    const got = await redis(['SET', 'lock:' + id, '1', 'NX', 'EX', '295']);\n    if (got !== 'OK') return res.status(200).json({ ok: true, locked: true });\n    waitUntil(work(req.headers.host, id, job.token));\n    return res.status(202).json({ ok: true });\n  } catch (e) {\n    return res.status(500).json({ error: e.message });\n  }\n}\n","api/job.js":"import { waitUntil } from '@vercel/functions';\nimport { cors, redis, getJob, saveJob, scrub, trigger } from './_lib.js';\n\nexport default async function handler(req, res) {\n  if (cors(req, res)) return;\n  try {\n    const id = String(req.query.id || '');\n\n    // 서버 모드 준비 상태 확인\n    if (id === 'health') {\n      try { await redis(['PING']); return res.status(200).json({ ok: true, redis: true, ver: 7 }); }\n      catch (e) { return res.status(200).json({ ok: true, redis: false, ver: 7, error: e.message }); }\n    }\n\n    if (!/^[a-f0-9]{32}$/.test(id)) return res.status(404).json({ error: 'not found' });\n    const [jv, lv] = await redis(['MGET', 'job:' + id, 'live:' + id]);\n    const job = jv ? JSON.parse(jv) : null;\n    if (!job) return res.status(404).json({ error: 'not found' });\n    let live = [];\n    if (job.status === 'running' && lv) { try { live = JSON.parse(lv); } catch (e) {} }\n\n    // 중단\n    if (req.method === 'POST' && req.query.stop) {\n      await redis(['SET', 'stop:' + id, '1', 'EX', '86400']);\n      return res.status(200).json({ ok: true });\n    }\n\n    if (req.method === 'POST') {\n      if (job.status === 'running') {\n        await redis(['SET', 'cancel:' + id, '1', 'EX', '3600']);\n        const locked = await redis(['EXISTS', 'lock:' + id]);\n        if (!locked) {\n          job.status = 'cancelled';\n          job.events.push({ at: Date.now(), type: 'error', name: '서버', color: '#f87171', text: '⏹ 사용자가 중단했어' });\n          scrub(job);\n          await saveJob(job);\n        }\n      }\n      return res.status(200).json({ ok: true });\n    }\n\n    // 워치독: 서버 작업이 죽었으면 폴링할 때 다시 깨운다\n    if (job.status === 'running' && Date.now() - (job.updated || job.created) > 330000) {\n      waitUntil(trigger(req.headers.host, id, job.token));\n    }\n\n    // 연속 작업의 자기 호출이 끊기면 화면에서 확인할 때 바로 다시 깨운다\n    else if (job.status === 'running' && job.loop && Date.now() - job.updated > 20000 && !(await redis(['EXISTS', 'lock:' + id]))) {\n      waitUntil(trigger(req.headers.host, id, job.token));\n    }\n\n    if (typeof req.query.errs === 'string') {\n      await redis(['SET', 'err:' + id, req.query.errs.slice(0, 1500), 'EX', '86400']);\n    }\n\n    const from = Math.max(0, parseInt(req.query.from || '0', 10) || 0);\n    return res.status(200).json({\n      status: job.status, phase: job.phase, loop: !!job.loop, cycle: job.cycle || 0, stopping: job.loop ? !!(await redis(['EXISTS', 'stop:' + id])) : false, done: job.done || 0, total: job.total || 0,\n      error: job.error || '', count: job.events.length, events: job.events.slice(from), live,\n    });\n  } catch (e) {\n    return res.status(500).json({ error: e.message });\n  }\n}\n","package.json":"{\n  \"name\": \"nvidia-studio-server\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"dependencies\": {\n    \"@vercel/functions\": \"^2.0.0\"\n  }\n}\n","api/image.js":"// 그림 생성 중계 (NVIDIA 이미지 서버는 브라우저에서 직접 못 불러서 필요)\nexport const config = { maxDuration: 120 };\n\nconst ALLOWED = ['black-forest-labs/flux-3-image-klein', 'black-forest-labs/flux.1-schnell', 'black-forest-labs/flux.2-klein-4b'];\n\nexport default async function handler(req, res) {\n  res.setHeader('Access-Control-Allow-Origin', '*');\n  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');\n  res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');\n  if (req.method === 'OPTIONS') return res.status(204).end();\n  if (req.method !== 'POST') return res.status(405).json({ error: 'POST only' });\n  try {\n    const b = typeof req.body === 'string' ? JSON.parse(req.body) : req.body || {};\n    if (!ALLOWED.includes(b.model)) return res.status(400).json({ error: '지원하지 않는 모델' });\n    const r = await fetch('https://ai.api.nvidia.com/v1/genai/' + b.model, {\n      method: 'POST',\n      headers: { 'Content-Type': 'application/json', Accept: 'application/json', Authorization: req.headers.authorization || '' },\n      body: JSON.stringify(b.payload || {}),\n    });\n    const text = await r.text();\n    res.setHeader('Content-Type', r.headers.get('content-type') || 'application/json');\n    return res.status(r.status).send(text);\n  } catch (e) {\n    return res.status(502).json({ error: e.message });\n  }\n}\n","api/sync.js":"// 로그인 + 기기 간 동기화. 서버에는 암호화된 데이터만 저장된다\nimport { createHash } from 'node:crypto';\nimport { redis } from './_lib.js';\n\nconst sha = (s) => createHash('sha256').update(s).digest('hex');\n\nexport default async function handler(req, res) {\n  res.setHeader('Access-Control-Allow-Origin', '*');\n  res.setHeader('Access-Control-Allow-Headers', 'Content-Type');\n  res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');\n  res.setHeader('Cache-Control', 'no-store');\n  if (req.method === 'OPTIONS') return res.status(204).end();\n  if (req.method !== 'POST') return res.status(405).json({ error: 'POST only' });\n  const fail = (code, error) => res.status(code).json({ error });\n  try {\n    const b = typeof req.body === 'string' ? JSON.parse(req.body) : req.body || {};\n    const id = String(b.id || '').trim().toLowerCase();\n    if (!/^[a-z0-9_.-]{3,32}$/.test(id) || !/^[0-9a-f]{64}$/.test(b.auth || '')) return fail(400, '아이디는 영문·숫자 3~32자야');\n    const key = 'user:' + id;\n\n    if (Number(await redis(['GET', 'fail:' + id])) >= 10) return fail(429, '비번을 너무 많이 틀렸어. 15분 뒤에 해줘');\n\n    if (b.action === 'register') {\n      // 기본은 계정 1개만 (남이 내 서버에 가입하지 못하게). 더 만들려면 환경변수 ALLOW_SIGNUP=1\n      if (!process.env.ALLOW_SIGNUP) {\n        await redis(['SET', 'owner', id, 'NX']);\n        if ((await redis(['GET', 'owner'])) !== id) return fail(403, '이미 주인 계정이 있어. 그 아이디로 로그인해');\n      }\n      const ok = await redis(['SET', key, JSON.stringify({ hash: sha(b.auth), rev: 0, data: '' }), 'NX']);\n      return ok ? res.status(200).json({ rev: 0, data: '' }) : fail(409, '이미 있는 아이디야. 로그인해');\n    }\n\n    const user = JSON.parse((await redis(['GET', key])) || 'null');\n    if (!user || user.hash !== sha(b.auth)) {\n      await redis(['INCR', 'fail:' + id]);\n      await redis(['EXPIRE', 'fail:' + id, '900']);\n      return fail(401, '아이디나 비번이 틀렸어');\n    }\n\n    if (b.action === 'load') {\n      if (b.rev === user.rev) return res.status(200).json({ rev: user.rev, same: true });\n      return res.status(200).json({ rev: user.rev, data: user.data });\n    }\n    if (b.action === 'save') {\n      if (b.rev !== user.rev) return res.status(409).json({ rev: user.rev, data: user.data });\n      const next = { hash: user.hash, rev: user.rev + 1, data: String(b.data || '') };\n      await redis(['SET', key, JSON.stringify(next)]);\n      return res.status(200).json({ rev: next.rev });\n    }\n    return fail(400, '알 수 없는 요청');\n  } catch (e) {\n    return fail(500, e.message);\n  }\n}\n"};
 let srvText='', srvFinal='', srvId=null, srvSeen=0, srvPolling=false, srvFiles=[], srvGen=0;
 const srvBase=()=>(vercelUrl||'').replace(/\/$/,'');
-function srvHint(){ const h=$('srvHint'); if(h) h.textContent=$('srvMode').checked?'☁️ 서버에서 실행 · 앱을 꺼도 계속돼 (설정 4번 필요)':'📱 이 폰에서 실행 · 화면을 켜둬야 해'; }
+function srvHint(){ const h=$('srvHint'); if(h) h.textContent=$('srvMode').checked?'서버에서 실행 · 앱을 꺼도 계속돼 (설정 4번 필요)':'이 폰에서 실행 · 화면을 켜둬야 해'; }
 function renderServerFiles(){
  const box=$('srvFiles'); if(!box) return; box.innerHTML='';
  Object.keys(SERVER_FILES).forEach(name=>{
@@ -1067,7 +1067,7 @@ function renderServerFiles(){
 function srvHead(mission){
  const box=$('teamBox'); box.innerHTML='';
  const head=document.createElement('div'); head.className='groupchat';
- head.innerHTML='<div class="grouphead"><div><b>💬 NVIDIA 팀 단톡방</b> <span class="small">☁️ 서버 실행</span><div class="members">'+agents.map(a=>'<span class="member">'+esc(a.name)+'</span>').join('')+'</div></div><span class="small">'+agents.length+'명</span></div>';
+ head.innerHTML='<div class="grouphead"><div><b>NVIDIA 팀 단톡방</b> <span class="small">서버 실행</span><div class="members">'+agents.map(a=>'<span class="member">'+esc(a.name)+'</span>').join('')+'</div></div><span class="small">'+agents.length+'명</span></div>';
  box.appendChild(head);
  if(mission){ const me=document.createElement('div'); me.className='talk me'; me.innerHTML='<div class="talkbody"><div class="bubble">'+esc(mission)+'</div><div class="talktime" style="text-align:right">나</div></div>'; head.appendChild(me); }
  const area=document.createElement('div'); area.id='talkArea'; head.appendChild(area);
@@ -1090,7 +1090,7 @@ function srvApply(j){
    area.querySelectorAll('.talk.live').forEach(x=>{ if(x.dataset.name===e.name) x.remove(); });
    const fin=e.type==='final';
    if(e.type!=='error') srvFinal=e.text||srvFinal;
-   const el=talkEl(fin?'✅ 최종 - '+e.name:e.name,e.color||'#999',e.text||'',fin);
+   const el=talkEl(fin?'최종 - '+e.name:e.name,e.color||'#999',e.text||'',fin);
    area.appendChild(el);
    reportErrors(e.files);
    (e.files||[]).forEach(f=>{ upsertFile(srvFiles,f); el.querySelector('.talkbody').appendChild(fileCardEl(f)); });
@@ -1108,26 +1108,26 @@ function srvProgress(j){
  let pct, text;
  if(!running){
   pct=j.status==='done'?100:Math.max(5,parseFloat($('progBar').style.width)||5);
-  text=j.status==='done'?'✅ 완료':j.status==='cancelled'?'⏹ 중단됨':'❌ 오류';
+  text=j.status==='done'?'완료':j.status==='cancelled'?'중단됨':'오류: 오류';
  }else if(!total){
   // 기획 단계: 기획자가 쓴 글자 수만큼 조금씩 올라간다
   const n=live.reduce((s,l)=>s+(l.n||0),0);
   pct=Math.min(10,2+n/150);
-  text='📌 기획자가 배정 중'+(n?' · '+n+'자':'');
+  text='기획자가 배정 중'+(n?' · '+n+'자':'');
  }else{
   // 진행 중인 팀원의 글자 수도 반영해서 한 명이 끝나기 전에도 조금씩 올라간다
   const partial=live.reduce((s,l)=>s+Math.min(0.9,l.think?0.05:(l.n||0)/1200),0);
   pct=Math.min(99,10+90*Math.min(total,done+partial)/total);
   const who=live.map(l=>l.name).join(', ');
-  text='☁️ '+done+'/'+total+' 완료'+(who?' · 작성 중: '+who:'');
+  text=''+done+'/'+total+' 완료'+(who?' · 작성 중: '+who:'');
  }
- if(running&&j.loop&&j.phase==='cycle') text='🔁 사이클 '+j.cycle+(live.length?' · 작성 중: '+live.map(l=>l.name).join(', '):'');
+ if(running&&j.loop&&j.phase==='cycle') text='사이클 '+j.cycle+(live.length?' · 작성 중: '+live.map(l=>l.name).join(', '):'');
  cycleUI(running&&j.loop&&j.phase!=='final',j.stopping);
  $('progBar').style.width=pct+'%';
  $('progText').textContent=text;
  { const sb=$('stopBtn'); if(sb&&running&&!sb.disabled) sb.style.display='inline-block'; }
  let note=running?'앱을 꺼도 서버에서 계속 돌아가. 다시 열면 이어서 보여줘.':'';
- if(running&&j.live===undefined) note='⚠️ 서버 코드가 옛 버전이야. api/run.js · job.js · _lib.js 를 새 걸로 덮어쓰고 재배포해야 실시간·진행률이 제대로 나와.';
+ if(running&&j.live===undefined) note='주의: 서버 코드가 옛 버전이야. api/run.js · job.js · _lib.js 를 새 걸로 덮어쓰고 재배포해야 실시간·진행률이 제대로 나와.';
  $('progNote').textContent=note;
 }
 async function newRoom(){
@@ -1142,7 +1142,7 @@ async function newRoom(){
  ['teamProgress','teamTools','fileShelf'].forEach(i=>{ const el=$(i); if(el){ el.style.display='none'; } });
  $('fileShelf').innerHTML='';
  ['cancelBtn','stopBtn','resumeBtn','cycleBtn'].forEach(i=>{ const el=$(i); if(el) el.style.display='none'; });
- const sb=$('stopBtn'); if(sb){ sb.disabled=false; sb.textContent='⏹ 중단'; }
+ const sb=$('stopBtn'); if(sb){ sb.disabled=false; sb.textContent='중단'; }
  att.mission=[]; drawAtt('mission'); $('mission').value=''; autoGrow($('mission')); $('mission').focus();
  window.scrollTo(0,0);
 }
@@ -1150,7 +1150,7 @@ function srvEnd(msg,clear){
  cycleUI(false);
  if(msg){ const a=$('talkArea'); if(a) a.appendChild(talkEl('서버','#f87171',msg,false)); }
  srvId=null; if(clear) localStorage.removeItem('nv_srv');
- $('cancelBtn').style.display='none'; const sb=$('stopBtn'); if(sb){ sb.style.display='none'; sb.disabled=false; sb.textContent='⏹ 중단'; }
+ $('cancelBtn').style.display='none'; const sb=$('stopBtn'); if(sb){ sb.style.display='none'; sb.disabled=false; sb.textContent='중단'; }
  document.querySelectorAll('.talk.live').forEach(x=>x.remove());
 }
 async function srvPoll(restoring){
@@ -1177,8 +1177,8 @@ async function srvPoll(restoring){
 async function srvCancel(){
  if(!srvId) return;
  const sb=$('stopBtn'); if(sb){ sb.disabled=true; sb.textContent='중단 중…'; }
- $('progText').textContent='⏹ 중단 요청 중…';
- try{ await fetch(srvBase()+'/api/job?id='+srvId,{method:'POST'}); }catch(e){ if(sb){ sb.disabled=false; sb.textContent='⏹ 중단'; } alert('중단 요청이 안 갔어. 다시 눌러줘'); }
+ $('progText').textContent='중단 요청 중…';
+ try{ await fetch(srvBase()+'/api/job?id='+srvId,{method:'POST'}); }catch(e){ if(sb){ sb.disabled=false; sb.textContent='중단'; } alert('중단 요청이 안 갔어. 다시 눌러줘'); }
 }
 function srvLive(list){
  const area=$('talkArea'); if(!area) return;
@@ -1193,7 +1193,7 @@ function srvLive(list){
    area.appendChild(el);
   }
   const bub=el.querySelector('.bubble'), lt=el.querySelector('.lt');
-  const txt=l.mask?'지시문 작성 중… ('+(l.n||0)+'자)':l.think?'🧠 생각 중… ('+(l.tc||0)+'자)':l.n?l.text:('시작하는 중…'+(l.model?' ('+l.model+')':''));
+  const txt=l.mask?'지시문 작성 중… ('+(l.n||0)+'자)':l.think?'생각 중… ('+(l.tc||0)+'자)':l.n?l.text:('시작하는 중…'+(l.model?' ('+l.model+')':''));
   if(lt.textContent!==txt){ lt.textContent=txt; bub.scrollTop=bub.scrollHeight; }
   els.push(el);
  });
@@ -1211,7 +1211,7 @@ async function runServerTeam(mission){
  const tk=takeAtt(mission,room); mission=tk.mission+paintNote();
  $('mission').value=''; autoGrow($('mission'));
  let area=room&&$('talkArea');
- const shown=text+tk.added.map(f=>'\n📎 '+f.name).join('');
+ const shown=text+tk.added.map(f=>'\n'+f.name).join('');
  if(area) area.appendChild(myBubble(shown)); else area=srvHead(shown);
  srvFiles=tk.files.slice(); renderShelf();
  const typing=talkTypingEl('서버','#a78bfa','서버에 작업 맡기는 중'); area.appendChild(typing);
@@ -1223,9 +1223,9 @@ async function runServerTeam(mission){
   const j=JSON.parse(t);
   srvId=j.id; srvSeen=0; localStorage.setItem('nv_srv',JSON.stringify({id:srvId,mission:text}));
   srvText=text;
-  if(room&&!j.follow) area.appendChild(talkEl('서버','#f87171','⚠️ 서버의 api/start.js가 옛 버전이라 지난 결과가 전달 안 됐어. 새 파일로 덮어써줘',true));
+  if(room&&!j.follow) area.appendChild(talkEl('서버','#f87171','주의: 서버의 api/start.js가 옛 버전이라 지난 결과가 전달 안 됐어. 새 파일로 덮어써줘',true));
   srvPoll();
- }catch(e){ typing.remove(); area.appendChild(talkEl('서버','#f87171','❌ '+e.message,false)); att.mission=tk.added; drawAtt('mission'); $('mission').value=text; }
+ }catch(e){ typing.remove(); area.appendChild(talkEl('서버','#f87171','오류: '+e.message,false)); att.mission=tk.added; drawAtt('mission'); $('mission').value=text; }
 }
 window.addEventListener('load',()=>{ try{ const sv=JSON.parse(localStorage.getItem('nv_srv')||'null'); if(sv&&sv.id&&vercelUrl){ srvId=sv.id; srvSeen=0; srvText=sv.mission; srvHead(sv.mission); srvPoll(true); } }catch(e){} });
 document.addEventListener('visibilitychange',()=>{ if(!document.hidden&&srvId&&!srvPolling) srvPoll(); });
@@ -1271,9 +1271,9 @@ function note(name,text){ const a=$('talkArea'); if(a) a.appendChild(talkEl(name
 /* 작업이 끝나면 한 번만 자동으로 고치게 시킨다 */
 async function afterJob(files){
  const errs=await testFiles(files), wasAuto=autoRunning; autoRunning=false;
- if(!errs){ if(wasAuto) note('실행 검사','✅ 다시 돌려 보니 에러가 없어'); return; }
- if(wasAuto||jobRunning||srvId||$('mission').value) return note('실행 검사','⚠️ 아직 에러가 있어. 이어서 시키면 돼\n'+errs);
- note('실행 검사','🐞 실행 에러 발견 → 자동 수정 시작\n'+errs);
+ if(!errs){ if(wasAuto) note('실행 검사','다시 돌려 보니 에러가 없어'); return; }
+ if(wasAuto||jobRunning||srvId||$('mission').value) return note('실행 검사','주의: 아직 에러가 있어. 이어서 시키면 돼\n'+errs);
+ note('실행 검사','실행 에러 발견 → 자동 수정 시작\n'+errs);
  $('mission').value='만든 파일을 실행하니 에러가 났어. 원인을 고쳐:\n'+errs;
  runTeam(true);
 }
@@ -1299,7 +1299,7 @@ function restoreVersion(name,content){
 function showVersions(name){
  const l=(versions()[name]||[]).slice().reverse();
  const w=document.createElement('div'); w.style.cssText='position:fixed;inset:0;z-index:90;background:#0e0f13;overflow:auto;padding:calc(16px + env(safe-area-inset-top)) 16px 30px';
- w.innerHTML='<b>🕘 '+esc(name)+' 이전 버전</b><button class="btn ghost" style="width:100%">닫기</button>'; w.querySelector('button').onclick=()=>w.remove();
+ w.innerHTML='<b>'+esc(name)+' 이전 버전</b><button class="btn ghost" style="width:100%">닫기</button>'; w.querySelector('button').onclick=()=>w.remove();
  l.forEach(x=>{ const d=document.createElement('div'); d.className='card'; d.innerHTML='<div class="small">'+new Date(x.at).toLocaleString()+' · '+x.content.length+'자</div><div class="row"><button class="btn sm ghost">보기</button><button class="btn sm">되돌리기</button></div>';
   const [see,back]=d.querySelectorAll('button'); see.onclick=()=>previewFile({name,content:x.content}); back.onclick=()=>{ w.remove(); restoreVersion(name,x.content); }; w.appendChild(d); });
  document.body.appendChild(w);
@@ -1329,7 +1329,7 @@ function stashRoom(){ const l=teamRooms(), r=l.find(x=>x.id===localStorage.getIt
 function roomList(){
  const s=$('teamList'); if(!s) return; const l=teamRooms(), id=localStorage.getItem('nv_teamid');
  s.style.display=l.length?'block':'none';
- s.innerHTML='<option value="">📂 저장된 팀 대화</option>'+l.slice().reverse().map(r=>`<option value="${r.id}" ${r.id===id?'selected':''}>${esc(r.title)}</option>`).join('');
+ s.innerHTML='<option value="">저장된 팀 대화</option>'+l.slice().reverse().map(r=>`<option value="${r.id}" ${r.id===id?'selected':''}>${esc(r.title)}</option>`).join('');
 }
 function openRoom(id){
  if(!id||id===localStorage.getItem('nv_teamid')) return;
@@ -1342,7 +1342,7 @@ function openRoom(id){
 function restoreTeam(){
  const r=teamRooms().find(x=>x.id===localStorage.getItem('nv_teamid')), room=getRoom();
  if($('talkArea')||localStorage.getItem('nv_srv')||(!r&&!room)) return;
- const h=document.createElement('div'); h.className='groupchat'; h.innerHTML='<div class="grouphead"><div><b>💬 지난 작업 - 이어서 시켜도 돼</b></div></div><div id="talkArea"></div>';
+ const h=document.createElement('div'); h.className='groupchat'; h.innerHTML='<div class="grouphead"><div><b>지난 작업 - 이어서 시켜도 돼</b></div></div><div id="talkArea"></div>';
  $('teamBox').appendChild(h); $('teamTools').style.display='flex';
  logging=false;
  (r?r.log:[]).forEach(e=>$('talkArea').appendChild(e.me?myBubble(e.text):talkEl(e.name,e.color,e.text,e.final)));
@@ -1432,8 +1432,8 @@ async function sync(){
    const s=await api('save',{rev,data:await packed(local)});
    if(s.status===200){ LS.setItem('nvx_rev',s.rev); mark(local); }
   }
-  status('✅ 동기화됨 '+new Date().toLocaleTimeString());
- }catch(e){ status('⚠️ '+e.message); }
+  status('동기화됨 '+new Date().toLocaleTimeString());
+ }catch(e){ status('주의: '+e.message); }
  finally{ busy=false; }
 }
 async function login(register){
@@ -1453,7 +1453,7 @@ async function login(register){
   delete remote._trim; mark(remote);
   const s=await api('save',{rev:r.rev,data:await packed(next)}); if(s.status===200){ LS.setItem('nvx_rev',s.rev); mark(next); }
   location.reload();
- }catch(e){ auth=null; out.textContent='❌ '+e.message; }
+ }catch(e){ auth=null; out.textContent='오류: '+e.message; }
 }
 function showLogin(){
  const w=document.createElement('div'); w.id='login';
@@ -1484,8 +1484,8 @@ window.logout=async()=>{
 };
 /* 설정 화면의 계정 카드 */
 const card=document.createElement('div'); card.className='card';
-card.innerHTML=auth?`<b>👤 ${esc(auth.id)}</b><div class="small" id="syncState">동기화 준비 중</div><div class="row"><button class="btn sm" onclick="syncNow()">지금 동기화</button><button class="btn sm ghost" onclick="logout()">로그아웃</button></div>`
- :`<b>👤 로그인 안 됨</b><div class="small">로그인하면 다른 기기에서도 이어서 쓸 수 있어.</div><button class="btn sm" onclick="showLogin()">로그인</button>`;
+card.innerHTML=auth?`<b>${esc(auth.id)}</b><div class="small" id="syncState">동기화 준비 중</div><div class="row"><button class="btn sm" onclick="syncNow()">지금 동기화</button><button class="btn sm ghost" onclick="logout()">로그아웃</button></div>`
+ :`<b>로그인 안 됨</b><div class="small">로그인하면 다른 기기에서도 이어서 쓸 수 있어.</div><button class="btn sm" onclick="showLogin()">로그인</button>`;
 const set=$('keyList').closest('section'); set.insertBefore(card,set.firstChild);
 window.addEventListener('load',()=>{ restoreTeam(); roomList(); });
 if(auth){ setTimeout(sync,1500); setInterval(sync,15000); document.addEventListener('visibilitychange',()=>sync()); }
